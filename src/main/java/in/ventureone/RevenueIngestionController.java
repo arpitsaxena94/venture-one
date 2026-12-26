@@ -1,0 +1,94 @@
+package in.ventureone;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/integrations/revenue")
+public class RevenueIngestionController {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
+    private final String ingestKey;
+
+    public RevenueIngestionController(JdbcTemplate jdbc, ObjectMapper mapper,
+            @Value("${VENTURE_INGEST_API_KEY:}") String ingestKey) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+        this.ingestKey = ingestKey == null ? "" : ingestKey;
+    }
+
+    @PostMapping("/events")
+    public ResponseEntity<?> ingest(@RequestHeader(value = "X-Venture-Ingest-Key", required = false) String supplied,
+                                    @RequestBody Map<String, Object> body) throws Exception {
+        if (ingestKey.length() < 32 || supplied == null ||
+                !MessageDigest.isEqual(ingestKey.getBytes(StandardCharsets.UTF_8), supplied.getBytes(StandardCharsets.UTF_8))) {
+            return ResponseEntity.status(401).body(Map.of("error", "Invalid integration credentials"));
+        }
+
+        String app = value(body, "source_app");
+        String provider = value(body, "provider").toUpperCase();
+        String eventId = value(body, "provider_event_id");
+        String eventType = value(body, "event_type");
+        String status = value(body, "status").toLowerCase();
+        String currency = value(body, "currency").toUpperCase();
+        long amountMinor = number(body.get("amount_minor"));
+        if (app.isBlank() || app.length() > 120 || eventId.isBlank() || eventId.length() > 240 ||
+                !("RAZORPAY".equals(provider) || "GOOGLE_PLAY".equals(provider) || "STRIPE".equals(provider)) ||
+                !("captured".equals(status) || "succeeded".equals(status) || "purchased".equals(status)) ||
+                !currency.matches("[A-Z]{3}") || amountMinor < 0) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid verified revenue event"));
+        }
+
+        String json = mapper.writeValueAsString(body);
+        Object occurred = body.get("occurred_at");
+        Timestamp when = null;
+        if (occurred instanceof String s && !s.isBlank()) when = Timestamp.from(Instant.parse(s));
+
+        int inserted = jdbc.update("""
+            INSERT INTO venture_revenue_events
+              (source_app, provider, provider_event_id, event_type, order_id, payment_id,
+               product_id, amount_minor, currency, status, occurred_at, payload)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
+            ON CONFLICT (provider, provider_event_id) DO NOTHING
+            """,
+            app, provider, eventId, eventType,
+            nullable(body.get("order_id")), nullable(body.get("payment_id")),
+            nullable(body.get("product_id")), amountMinor, currency, status, when, json);
+        return ResponseEntity.ok(Map.of("accepted", true, "duplicate", inserted == 0));
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<?> summary() {
+        return ResponseEntity.ok(jdbc.queryForList("""
+            SELECT source_app, provider, currency, COUNT(*) AS transaction_count,
+                   SUM(amount_minor) AS gross_amount_minor
+            FROM venture_revenue_events
+            WHERE status IN ('captured','succeeded','purchased')
+            GROUP BY source_app, provider, currency
+            ORDER BY source_app, provider, currency
+            """));
+    }
+
+    private String value(Map<String, Object> body, String key) {
+        Object v = body.get(key);
+        return v == null ? "" : String.valueOf(v).trim();
+    }
+    private long number(Object v) {
+        if (v instanceof Number n) return n.longValue();
+        try { return Long.parseLong(String.valueOf(v)); }
+        catch (Exception ex) { return -1; }
+    }
+    private Object nullable(Object v) {
+        if (v == null || String.valueOf(v).isBlank()) return null;
+        return String.valueOf(v);
+    }
+}
