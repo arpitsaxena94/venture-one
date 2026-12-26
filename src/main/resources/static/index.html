@@ -99,7 +99,7 @@ const KEY='venture_one_v1';
 const emptyDB=()=>({startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],integrations:{shubhlabh:{baseUrl:'http://192.168.1.58:8080',endpoint:'/api/state'},comicverse:{baseUrl:'',endpoint:'/api/health'}}});
 let db=emptyDB(),serverReady=false,saveTimer=null,currentPage='dashboard';
 const $=id=>document.getElementById(id), today=()=>new Date().toISOString().slice(0,10), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0}), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), uid=()=>Date.now()+Math.random();
-async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||('HTTP '+r.status));return data}
+async function api(url,options={}){const send=()=>fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{}),...(sessionStorage.getItem('vo_auth')?{Authorization:'Basic '+sessionStorage.getItem('vo_auth')}:{})}});let r=await send();if(r.status===401){sessionStorage.removeItem('vo_auth');const user=prompt('Venture One login — username');if(!user)throw new Error('Login cancelled');const pass=prompt('Venture One login — password');if(!pass)throw new Error('Login cancelled');sessionStorage.setItem('vo_auth',btoa(user+':'+pass));r=await send();if(r.status===401)sessionStorage.removeItem('vo_auth')}const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||('HTTP '+r.status));return data}
 function normalizeDB(){if(!Array.isArray(db.socialAccounts))db.socialAccounts=[];if(!db.integrations||typeof db.integrations!=='object')db.integrations={};db.integrations.shubhlabh={baseUrl:'http://192.168.1.58:8080',endpoint:'/api/state',...(db.integrations.shubhlabh||{})};db.integrations.comicverse={baseUrl:'',endpoint:'/api/health',...(db.integrations.comicverse||{})}}
 function save(){
  normalizeDB();
@@ -107,7 +107,7 @@ function save(){
  render();
  if(serverReady){
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(async()=>{try{await api('/api/state',{method:'PUT',body:JSON.stringify(db)});toast('Saved to MySQL successfully')}catch(err){toast('Server save failed: '+err.message)}},250);
+  saveTimer=setTimeout(async()=>{try{await api('/api/state',{method:'PUT',body:JSON.stringify(db)});toast('Saved securely to Venture One cloud database')}catch(err){toast('Server save failed: '+err.message)}},250);
  } else {toast('Saved locally; waiting for backend')}
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2200)}
