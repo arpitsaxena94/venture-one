@@ -83,7 +83,7 @@ public class ProjectHubSyncController {
                 json, java.sql.Timestamp.from(Instant.now()));
             accepted++;
         }
-
+        return ResponseEntity.ok(Map.of("accepted", accepted, "source", "ProjectHub"));
     }
 
     @GetMapping("/projects")
