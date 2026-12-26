@@ -42,14 +42,16 @@ public class ProjectHubSyncController {
             return ResponseEntity.badRequest().body(Map.of("error", "projects must contain 1 to 100 items"));
         }
 
+        // Validate the complete batch before writing anything. A 400 response must
+        // never leave a partially imported portfolio behind.
         Set<String> seen = new HashSet<>();
-        int accepted = 0;
         for (JsonNode project : projects) {
             String id = text(project, "id");
             String name = text(project, "name");
             String status = text(project, "status");
             JsonNode progressNode = project.get("progress");
-            int progress = progressNode != null && progressNode.canConvertToInt() ? progressNode.asInt() : -1;
+            int progress = progressNode != null && progressNode.isIntegralNumber()
+                    && progressNode.canConvertToInt() ? progressNode.asInt() : -1;
             if (id.isBlank() || id.length() > 120 || name.isBlank() || name.length() > 200 ||
                     status.isBlank() || status.length() > 40 || progress < 0 || progress > 100 ||
                     !seen.add(id)) {
@@ -59,6 +61,14 @@ public class ProjectHubSyncController {
             if (tasks != null && !tasks.isArray()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "tasks must be an array when supplied"));
             }
+        }
+
+        int accepted = 0;
+        for (JsonNode project : projects) {
+            String id = text(project, "id");
+            String name = text(project, "name");
+            String status = text(project, "status");
+            int progress = project.get("progress").asInt();
             String json = mapper.writeValueAsString(project);
             jdbc.update("""
                 INSERT INTO venture_projecthub_projects
@@ -73,7 +83,7 @@ public class ProjectHubSyncController {
                 json, java.sql.Timestamp.from(Instant.now()));
             accepted++;
         }
-        return ResponseEntity.ok(Map.of("accepted", accepted, "source", "ProjectHub"));
+
     }
 
     @GetMapping("/projects")
