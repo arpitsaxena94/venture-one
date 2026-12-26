@@ -114,7 +114,16 @@ function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden')
 function activeIds(){let v=$('workspaceFilter').value;return v==='all'?db.startups.map(s=>s.id):db.startups.filter(s=>String(s.id)===v).map(s=>s.id)}
 function rowsFor(key){let ids=activeIds();return db[key].filter(x=>ids.includes(x.startupId))}
 function startupName(id){return db.startups.find(s=>s.id===id)?.name||'Unknown startup'}
-function go(page){currentPage=page;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===page));
+function go(page){
+ currentPage=page;
+ document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===page));
+ document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+ const names={dashboard:['Business overview','Your startups, one command centre.'],startups:['Startup portfolio','Manage independent business workspaces.'],finance:['Finance & accounting','Track income, expenses and cash flow.'],projects:['Projects & tasks','Keep execution and deadlines visible.'],crm:['CRM & sales','Manage leads and customer relationships.'],team:['Team & HR','Your people and monthly salary commitments.'],inventory:['Inventory','Stock, quantities and reorder levels.'],marketing:['Marketing','Campaign budgets and lead generation.'],social:['Social Media Manager','Manage accounts, growth and platform revenue.'],connectors:['System Connectors','Monitor local and cloud business systems.'],documents:['Documents','Keep a register of important business records.'],reports:['Reports & analytics','Compare performance across startups.'],assistant:['AI Business Assistant','Ask questions and get data-grounded business insights.'],settings:['Settings & backup','Protect and export your local business data.']};
+ $('pageTitle').textContent=names[page][0];
+ $('pageSub').textContent=names[page][1];
+ render();
+ if(page==='finance')loadRevenueSummary();
+}
 async function loadRevenueSummary(){
  const target=$('revenueEvents');
  if(!target)return;
@@ -128,7 +137,6 @@ async function loadRevenueSummary(){
   }).join('')+'</tbody></table>';
  }catch(error){target.innerHTML='<div class="notice">Could not load payment events: '+esc(error.message)+'</div>'}
 }
-document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const names={dashboard:['Business overview','Your startups, one command centre.'],startups:['Startup portfolio','Manage independent business workspaces.'],finance:['Finance & accounting','Track income, expenses and cash flow.'],projects:['Projects & tasks','Keep execution and deadlines visible.'],crm:['CRM & sales','Manage leads and customer relationships.'],team:['Team & HR','Your people and monthly salary commitments.'],inventory:['Inventory','Stock, quantities and reorder levels.'],marketing:['Marketing','Campaign budgets and lead generation.'],social:['Social Media Manager','Manage accounts, growth and platform revenue.'],connectors:['System Connectors','Monitor local and cloud business systems.'],documents:['Documents','Keep a register of important business records.'],reports:['Reports & analytics','Compare performance across startups.'],assistant:['AI Business Assistant','Ask questions and get data-grounded business insights.'],settings:['Settings & backup','Protect and export your local business data.']};$('pageTitle').textContent=names[page][0];$('pageSub').textContent=names[page][1];render();if(page==='finance')loadRevenueSummary()}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 $('workspaceFilter').addEventListener('change',()=>{$('workspaceFilter').dataset.selected=$('workspaceFilter').value;render()});
 function startupSelect(id){let el=$(id),old=el.value;el.innerHTML=db.startups.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">Add a startup first</option>';if([...el.options].some(o=>o.value===old))el.value=old}
