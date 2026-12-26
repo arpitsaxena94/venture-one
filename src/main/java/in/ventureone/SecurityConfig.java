@@ -37,6 +37,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/integrations/revenue/events").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/integrations/projecthub/sync").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             .httpBasic(Customizer.withDefaults())
