@@ -7,7 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DataSourceConfigurationTest {
     @Test
-    void prefixesNeonPostgresUriForJdbc() {
+    void convertsNeonUriAndRemovesEmbeddedCredentials() {
+        assertEquals("jdbc:postgresql://host:5432/db?sslmode=require",
+                DataSourceConfiguration.normalizeJdbcUrl(
+                        "postgresql://user:secret@host:5432/db?sslmode=require"));
+    }
+
+    @Test
+    void convertsNeonUriWithoutCredentials() {
         assertEquals("jdbc:postgresql://host/db?sslmode=require",
                 DataSourceConfiguration.normalizeJdbcUrl("postgresql://host/db?sslmode=require"));
     }
@@ -22,5 +29,12 @@ class DataSourceConfigurationTest {
     void rejectsBlankDatabaseUrl() {
         assertThrows(IllegalArgumentException.class,
                 () -> DataSourceConfiguration.normalizeJdbcUrl(" "));
+    }
+
+    @Test
+    void rejectsMalformedPostgresUriWithoutLeakingIt() {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> DataSourceConfiguration.normalizeJdbcUrl("postgresql://not a uri"));
+        assertEquals("DB_URL must be a valid PostgreSQL connection URI", exception.getMessage());
     }
 }
