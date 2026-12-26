@@ -88,4 +88,33 @@ class ProjectHubSyncControllerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verifyNoInteractions(jdbc);
     }
+ 
+    @Test
+    void rejectsNonGithubRepositoryUrlWithoutWriting() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        ProjectHubSyncController controller =
+            new ProjectHubSyncController(jdbc, mapper, "a".repeat(40));
+
+        var response = controller.sync("a".repeat(40), mapper.readTree("""
+            {"projects":[{"id":"p1","name":"Project","status":"planning","progress":0,
+              "github_url":"https://example.com/repo"}]}
+            """));
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsNonObjectProjectWithoutWriting() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        ProjectHubSyncController controller =
+            new ProjectHubSyncController(jdbc, mapper, "a".repeat(40));
+
+        var response = controller.sync("a".repeat(40), mapper.readTree("""
+            {"projects":[null]}
+            """));
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verifyNoInteractions(jdbc);
+    }
 }
