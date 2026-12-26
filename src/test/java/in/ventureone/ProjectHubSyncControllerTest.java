@@ -71,4 +71,21 @@ class ProjectHubSyncControllerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verifyNoInteractions(jdbc);
     }
+ 
+    @Test
+    void validatesEntireBatchBeforeAnyDatabaseWrite() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        ProjectHubSyncController controller =
+            new ProjectHubSyncController(jdbc, mapper, "a".repeat(40));
+
+        var response = controller.sync("a".repeat(40), mapper.readTree("""
+            {"projects":[
+              {"id":"p1","name":"Valid first","status":"planning","progress":0},
+              {"id":"p2","name":"Invalid second","status":"planning","progress":150}
+            ]}
+            """));
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verifyNoInteractions(jdbc);
+    }
 }
