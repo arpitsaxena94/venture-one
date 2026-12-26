@@ -26,8 +26,10 @@ Content-Type: application/json
 }
 
 The projects array must contain 1–100 records. Each record requires a unique id,
-name, status and integer progress from 0 to 100. The complete project record is
-retained as JSONB for future read-only portfolio views. Repeated IDs are upserted;
+name, status and integer progress from 0 to 100. Optional `github_url` values must
+be HTTPS links hosted on github.com. Optional `tasks` arrays are limited to 500
+items, and each complete project record is limited to 64 KiB. Records are retained
+as JSONB for future read-only portfolio views. Repeated IDs are upserted;
 missing projects are not deleted.
 
 ## Read
