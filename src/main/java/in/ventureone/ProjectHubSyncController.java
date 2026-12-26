@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.*;
@@ -49,17 +50,25 @@ public class ProjectHubSyncController {
             String id = text(project, "id");
             String name = text(project, "name");
             String status = text(project, "status");
-            JsonNode progressNode = project.get("progress");
+            JsonNode progressNode = project == null ? null : project.get("progress");
             int progress = progressNode != null && progressNode.isIntegralNumber()
                     && progressNode.canConvertToInt() ? progressNode.asInt() : -1;
-            if (id.isBlank() || id.length() > 120 || name.isBlank() || name.length() > 200 ||
+            if (project == null || !project.isObject() ||
+                    id.isBlank() || id.length() > 120 || name.isBlank() || name.length() > 200 ||
                     status.isBlank() || status.length() > 40 || progress < 0 || progress > 100 ||
                     !seen.add(id)) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Invalid or duplicate project record"));
             }
             JsonNode tasks = project.get("tasks");
-            if (tasks != null && !tasks.isArray()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "tasks must be an array when supplied"));
+            if (tasks != null && (!tasks.isArray() || tasks.size() > 500)) {
+                return ResponseEntity.badRequest().body(Map.of("error", "tasks must be an array of at most 500 items"));
+            }
+            String githubUrl = text(project, "github_url");
+            if (githubUrl.length() > 500 || (!githubUrl.isBlank() && !isGithubUrl(githubUrl))) {
+                return ResponseEntity.badRequest().body(Map.of("error", "github_url must be a valid HTTPS GitHub URL"));
+            }
+            if (mapper.writeValueAsBytes(project).length > 65_536) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Each project payload must be at most 64 KiB"));
             }
         }
 
@@ -98,6 +107,17 @@ public class ProjectHubSyncController {
     private String text(JsonNode node, String field) {
         JsonNode value = node == null ? null : node.get(field);
         return value == null || value.isNull() ? "" : value.asText("").trim();
+    }
+
+    private boolean isGithubUrl(String value) {
+        try {
+            URI uri = URI.create(value);
+            return "https".equalsIgnoreCase(uri.getScheme()) &&
+                    "github.com".equalsIgnoreCase(uri.getHost()) &&
+                    uri.getUserInfo() == null && uri.getQuery() == null && uri.getFragment() == null;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private Object nullableText(JsonNode node, String field) {
