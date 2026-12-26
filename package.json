@@ -1,0 +1,50 @@
+{
+  "name": "venture-one-desktop",
+  "version": "1.0.0",
+  "description": "VENTURE ONE Desktop Application",
+  "main": "main.cjs",
+  "author": "VENTURE ONE",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "in.ventureone.desktop",
+    "productName": "VENTURE ONE",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../target/venture-one-1.0.0.jar",
+        "to": "backend/venture-one-1.0.0.jar"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
