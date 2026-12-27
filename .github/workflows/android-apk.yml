@@ -1,0 +1,75 @@
+name: Venture One Android APK (production endpoint)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Create production-backed Capacitor shell
+        run: |
+          mkdir -p www
+          printf '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body></body></html>' > www/index.html
+          cat > package.json <<'EOF'
+          {
+            "name": "venture-one-android",
+            "version": "1.0.0",
+            "private": true,
+            "description": "VENTURE ONE Android wrapper for the production web application"
+          }
+          EOF
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "in.ventureone.app",
+            "appName": "VENTURE ONE",
+            "webDir": "www",
+            "server": {
+              "url": "https://venture-one.onrender.com",
+              "cleartext": false,
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Build installable Android APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Venture-One-Production.apk
+
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-production-${{ github.run_number }}
+          name: VENTURE ONE Android Production Build ${{ github.run_number }}
+          body: |
+            Android APK wrapper connected to https://venture-one.onrender.com.
+            This APK is debug-signed for direct installation/testing. A persistent Play Store signing key is not configured.
+          files: Venture-One-Production.apk
+          make_latest: true
