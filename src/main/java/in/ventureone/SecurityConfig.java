@@ -22,8 +22,8 @@ public class SecurityConfig {
             @Value("${VENTURE_ADMIN_USER:admin}") String username,
             @Value("${VENTURE_ADMIN_PASSWORD:}") String password,
             PasswordEncoder encoder) {
-        if (password == null || password.length() < 16) {
-            throw new IllegalStateException("VENTURE_ADMIN_PASSWORD must be set to at least 16 characters");
+        if (password == null || password.length() < 12) {
+            throw new IllegalStateException("VENTURE_ADMIN_PASSWORD must be set to at least 12 characters");
         }
         return new InMemoryUserDetailsManager(
             User.withUsername(username).password(encoder.encode(password)).roles("ADMIN").build()
