@@ -67,7 +67,8 @@ public class ProjectAnalyticsController {
         if (!KEY.matcher(key).matches()) return ResponseEntity.badRequest().body(Map.of("error", "Invalid project key"));
 
         Map<String, Object> visitors = jdbc.queryForMap("""
-            SELECT COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS pageviews_30d,
+            SELECT COUNT(*) AS event_count,
+                   COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS pageviews_30d,
                    COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS visitors_30d,
                    COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '7 days') AS visitors_7d,
                    MAX(occurred_at) AS last_visit
@@ -97,6 +98,11 @@ public class ProjectAnalyticsController {
             WHERE regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?
             GROUP BY revenue_stream, currency ORDER BY revenue_stream, currency
             """, key);
+        if (Number.longValue(visitors.get("event_count")) == 0) {
+            visitors.put("pageviews_30d", null);
+            visitors.put("visitors_30d", null);
+            visitors.put("visitors_7d", null);
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("project_key", key);
         result.put("visitors", visitors);
