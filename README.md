@@ -50,3 +50,7 @@ Set COMICVERSE_URL to its real HTTPS API base URL. Health probing verifies reach
 - API routes are protected with HTTP Basic authentication over HTTPS.
 - Rotate credentials if they are ever shared or exposed. Configure regular Neon backups and export workspace JSON backups.
 - Never expose Neon connection strings in source control.
+
+
+## Per-project business analytics
+Each startup/project has an isolated business analytics workspace for privacy-safe visitor trends, recent anonymous visitors, verified ads earnings, premium revenue, refunds and revenue mix. Integration contracts and payload examples: [Project analytics integration](docs/project-analytics-integration.md). Metrics remain unavailable until the relevant project-side server integration and provider credentials are configured.
