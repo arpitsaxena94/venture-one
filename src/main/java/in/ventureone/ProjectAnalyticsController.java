@@ -93,13 +93,14 @@ public class ProjectAnalyticsController {
             ) visits GROUP BY day_bucket ORDER BY day_bucket
             """, key);
         List<Map<String, Object>> revenue = jdbc.queryForList("""
-            SELECT revenue_stream, currency,
+            SELECT revenue_stream, provider, currency,
                    SUM(CASE WHEN status = 'refunded' THEN -COALESCE(amount_minor,0) ELSE COALESCE(amount_minor,0) END) AS net_amount_minor,
                    COUNT(*) FILTER (WHERE status IN ('captured','succeeded','purchased','earned')) AS paid_events,
                    COUNT(*) FILTER (WHERE status = 'refunded') AS refunds
             FROM venture_revenue_events
             WHERE regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?
-            GROUP BY revenue_stream, currency ORDER BY revenue_stream, currency
+            GROUP BY revenue_stream, provider, currency
+            ORDER BY revenue_stream, provider, currency
             """, key);
         if (((Number) visitors.get("event_count")).longValue() == 0) {
             visitors.put("pageviews_30d", null);
