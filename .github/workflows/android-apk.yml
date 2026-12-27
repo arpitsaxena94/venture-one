@@ -102,7 +102,7 @@ jobs:
           drawable = out/"drawable"
           drawable.mkdir(exist_ok=True)
           (drawable/"ic_launcher_background.xml").write_text(
-              '<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:drawable="#0D1B35"/></layer-list>',
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#0D1B35"/></shape>',
               encoding="utf-8")
           adaptive = out/"mipmap-anydpi-v26"
           adaptive.mkdir(exist_ok=True)
