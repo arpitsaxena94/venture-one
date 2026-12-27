@@ -63,7 +63,7 @@ public class ProjectAnalyticsController {
 
     @GetMapping("/api/analytics/projects/{projectKey}")
     public ResponseEntity<?> projectAnalytics(@PathVariable String projectKey) {
-        String key = normalizeKey(projectKey);
+        String key = projectKey == null ? "" : projectKey.trim().toLowerCase();
         if (!KEY.matcher(key).matches()) return ResponseEntity.badRequest().body(Map.of("error", "Invalid project key"));
 
         Map<String, Object> visitors = jdbc.queryForMap("""
