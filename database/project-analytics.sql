@@ -18,3 +18,12 @@ CREATE INDEX IF NOT EXISTS idx_venture_visitor_project_time
   ON venture_visitor_events (project_key, occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_venture_visitor_project_hash_time
   ON venture_visitor_events (project_key, visitor_hash, occurred_at DESC);
+
+-- Match the normalized project-key expression used by the per-project revenue query.
+CREATE INDEX IF NOT EXISTS idx_venture_revenue_project_provider_stream_currency
+  ON venture_revenue_events (
+    (regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g')),
+    revenue_stream,
+    provider,
+    currency
+  );
