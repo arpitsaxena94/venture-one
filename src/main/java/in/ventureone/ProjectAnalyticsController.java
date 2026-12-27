@@ -75,9 +75,12 @@ public class ProjectAnalyticsController {
             FROM venture_visitor_events WHERE project_key = ?
             """, key);
         List<Map<String, Object>> recent = jdbc.queryForList("""
-            SELECT LEFT(visitor_hash, 10) AS visitor_ref, page_path, referrer_host, occurred_at
-            FROM venture_visitor_events WHERE project_key = ?
-            ORDER BY occurred_at DESC LIMIT 20
+            SELECT visitor_ref, page_path, referrer_host, occurred_at FROM (
+              SELECT DISTINCT ON (visitor_hash) LEFT(visitor_hash, 10) AS visitor_ref,
+                     page_path, referrer_host, occurred_at
+              FROM venture_visitor_events WHERE project_key = ?
+              ORDER BY visitor_hash, occurred_at DESC
+            ) latest_visits ORDER BY occurred_at DESC LIMIT 20
             """, key);
         List<Map<String, Object>> trend = jdbc.queryForList("""
             SELECT TO_CHAR(day_bucket, 'YYYY-MM-DD') AS day,
@@ -98,7 +101,7 @@ public class ProjectAnalyticsController {
             WHERE regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?
             GROUP BY revenue_stream, currency ORDER BY revenue_stream, currency
             """, key);
-        if (Number.longValue(visitors.get("event_count")) == 0) {
+        if (((Number) visitors.get("event_count")).longValue() == 0) {
             visitors.put("pageviews_30d", null);
             visitors.put("visitors_30d", null);
             visitors.put("visitors_7d", null);
