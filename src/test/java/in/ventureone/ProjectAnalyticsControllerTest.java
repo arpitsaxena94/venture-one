@@ -46,7 +46,7 @@ class ProjectAnalyticsControllerTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         ProjectAnalyticsController controller = new ProjectAnalyticsController(jdbc, "");
 
-        var response = controller.projectAnalytics("!!!");
+        var response = controller.projectAnalytics("../other-project");
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verifyNoInteractions(jdbc);
