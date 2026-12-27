@@ -1,0 +1,117 @@
+package in.ventureone;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+@RestController
+public class ProjectAnalyticsController {
+    private static final Pattern KEY = Pattern.compile("[a-z0-9][a-z0-9-]{0,99}");
+    private static final Pattern HASH = Pattern.compile("[a-fA-F0-9]{64}");
+    private final JdbcTemplate jdbc;
+    private final String ingestKey;
+
+    public ProjectAnalyticsController(JdbcTemplate jdbc,
+            @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String ingestKey) {
+        this.jdbc = jdbc;
+        this.ingestKey = ingestKey == null ? "" : ingestKey;
+    }
+
+    @PostMapping("/api/integrations/analytics/visitors")
+    public ResponseEntity<?> ingestVisitor(
+            @RequestHeader(value = "X-Venture-Analytics-Key", required = false) String supplied,
+            @RequestBody Map<String, Object> body) {
+        if (ingestKey.length() < 32 || supplied == null ||
+                !MessageDigest.isEqual(ingestKey.getBytes(StandardCharsets.UTF_8), supplied.getBytes(StandardCharsets.UTF_8))) {
+            return ResponseEntity.status(401).body(Map.of("error", "Invalid analytics integration credentials"));
+        }
+        String app = value(body, "source_app");
+        String eventId = value(body, "event_id");
+        String visitorHash = value(body, "visitor_hash");
+        String path = value(body, "page_path");
+        String referrer = value(body, "referrer_host");
+        String projectKey = normalizeKey(value(body, "project_key").isBlank() ? app : value(body, "project_key"));
+        if (app.isBlank() || app.length() > 120 || eventId.isBlank() || eventId.length() > 200 ||
+                !HASH.matcher(visitorHash).matches() || !KEY.matcher(projectKey).matches() ||
+                path.length() > 500 || referrer.length() > 180) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid visitor analytics event"));
+        }
+        Timestamp occurredAt = Timestamp.from(Instant.now());
+        String occurred = value(body, "occurred_at");
+        if (!occurred.isBlank()) {
+            try { occurredAt = Timestamp.from(Instant.parse(occurred)); }
+            catch (Exception ex) { return ResponseEntity.badRequest().body(Map.of("error", "occurred_at must be ISO-8601")); }
+        }
+        int inserted = jdbc.update("""
+            INSERT INTO venture_visitor_events
+              (source_app, project_key, event_id, visitor_hash, page_path, referrer_host, occurred_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (source_app, event_id) DO NOTHING
+            """, app, projectKey, eventId, visitorHash.toLowerCase(), path.isBlank() ? "/" : path, referrer, occurredAt);
+        return ResponseEntity.ok(Map.of("accepted", true, "duplicate", inserted == 0));
+    }
+
+    @GetMapping("/api/analytics/projects/{projectKey}")
+    public ResponseEntity<?> projectAnalytics(@PathVariable String projectKey) {
+        String key = normalizeKey(projectKey);
+        if (!KEY.matcher(key).matches()) return ResponseEntity.badRequest().body(Map.of("error", "Invalid project key"));
+
+        Map<String, Object> visitors = jdbc.queryForMap("""
+            SELECT COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS pageviews_30d,
+                   COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS visitors_30d,
+                   COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '7 days') AS visitors_7d,
+                   MAX(occurred_at) AS last_visit
+            FROM venture_visitor_events WHERE project_key = ?
+            """, key);
+        List<Map<String, Object>> recent = jdbc.queryForList("""
+            SELECT LEFT(visitor_hash, 10) AS visitor_ref, page_path, referrer_host, occurred_at
+            FROM venture_visitor_events WHERE project_key = ?
+            ORDER BY occurred_at DESC LIMIT 20
+            """, key);
+        List<Map<String, Object>> trend = jdbc.queryForList("""
+            SELECT TO_CHAR(day_bucket, 'YYYY-MM-DD') AS day,
+                   COUNT(DISTINCT visitor_hash) AS visitors,
+                   COUNT(*) AS pageviews
+            FROM (
+              SELECT date_trunc('day', occurred_at) AS day_bucket, visitor_hash
+              FROM venture_visitor_events
+              WHERE project_key = ? AND occurred_at >= CURRENT_DATE - INTERVAL '13 days'
+            ) visits GROUP BY day_bucket ORDER BY day_bucket
+            """, key);
+        List<Map<String, Object>> revenue = jdbc.queryForList("""
+            SELECT revenue_stream, currency,
+                   SUM(CASE WHEN status = 'refunded' THEN -COALESCE(amount_minor,0) ELSE COALESCE(amount_minor,0) END) AS net_amount_minor,
+                   COUNT(*) FILTER (WHERE status IN ('captured','succeeded','purchased','earned')) AS paid_events,
+                   COUNT(*) FILTER (WHERE status = 'refunded') AS refunds
+            FROM venture_revenue_events
+            WHERE regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?
+            GROUP BY revenue_stream, currency ORDER BY revenue_stream, currency
+            """, key);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("project_key", key);
+        result.put("visitors", visitors);
+        result.put("visitor_trend", trend);
+        result.put("recent_visitors", recent);
+        result.put("revenue", revenue);
+        result.put("data_note", "Only ingested, verified events are included. Missing integrations are unknown, not zero.");
+        return ResponseEntity.ok(result);
+    }
+
+    private String value(Map<String, Object> body, String key) {
+        Object v = body.get(key);
+        return v == null ? "" : String.valueOf(v).trim();
+    }
+    private String normalizeKey(String value) {
+        return value == null ? "" : value.trim().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    }
+}
