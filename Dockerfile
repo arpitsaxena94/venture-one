@@ -1,6 +1,7 @@
 FROM maven:3.9.9-eclipse-temurin-17 AS build
 WORKDIR /workspace
 COPY pom.xml .
+COPY settings.xml .
 RUN for attempt in 1 2 3 4 5; do \
       mvn -s settings.xml -B -DskipTests dependency:go-offline && exit 0; \
       result=$?; \
