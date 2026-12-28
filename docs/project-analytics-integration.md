@@ -28,9 +28,24 @@ Use a random first-party visitor identifier only after appropriate consent, hash
 
 Configure `VENTURE_ANALYTICS_INGEST_API_KEY` on Venture One and the same value only in each project's server-side environment. The endpoint is intentionally unavailable until a 32+ character secret is configured.
 
-## Ads and premium revenue
+## Razorpay webhooks
 
-Use the existing verified revenue endpoint. Send server-verified payment or ad-network events only; do not send client-reported amounts.
+A native Razorpay webhook receiver is available at:
+
+```http
+POST /api/webhooks/razorpay
+X-Razorpay-Signature: <Razorpay HMAC-SHA256 signature>
+X-Razorpay-Event-Id: <unique Razorpay webhook event id>
+Content-Type: application/json
+```
+
+Configure `RAZORPAY_WEBHOOK_SECRET` on Venture One using the webhook secret from the Razorpay Dashboard. Do not use the Razorpay API key secret in its place. The receiver verifies the signature against the exact raw request body before parsing or writing anything. It currently accepts `payment.captured` and `refund.processed`; other event types are acknowledged as ignored. Each accepted payment/refund must include `notes.source_app` (or `notes.project_key`) and may include `notes.product_id` and `notes.revenue_stream` (ads, premium, or other). Set these notes when creating the Razorpay order/payment so revenue is attributed to the correct project. Event IDs are deduplicated by provider and event ID.
+
+The receiver also requires the existing `VENTURE_INGEST_API_KEY` to be configured because the shared revenue ingestion pipeline must be enabled. No environment variables are changed by this code update; add the Razorpay webhook secret only when ready to connect the provider.
+
+## Ads and other premium revenue
+
+Use the existing verified revenue endpoint for server-verified provider events or reports:
 
 ```http
 POST /api/integrations/revenue/events
@@ -72,7 +87,7 @@ Example ads earnings (from a verified server-side ad-network report):
 }
 ```
 
-Supported revenue streams are `ads`, `premium`, and `other`. Supported ad providers include AdMob, Google Ad Manager, Unity Ads, and AppLovin; premium payment providers include Razorpay, Stripe, and Google Play. Refunds are shown separately and deducted from net revenue. Map `source_app` to the same normalized project slug used by the analytics workspace.
+Supported revenue streams are `ads`, `premium`, and `other`. Supported revenue provider identifiers include AdMob, Google Ad Manager, Unity Ads, AppLovin, Razorpay, Stripe, and Google Play. Only Razorpay has a native signed webhook receiver in this increment; the remaining providers still need their provider-specific authentication/report or webhook adapters.
 
 ## Read analytics
 
@@ -94,10 +109,4 @@ It returns 7/30-day unique visitors, 30-day pageviews, a daily 14-day trend, the
 
 ## Integration readiness status
 
-The authenticated administrator UI reads:
-
-```
-GET /api/integrations/status
-```
-
-The response reports only whether the two shared server-side ingestion secrets are configured (minimum 32 characters). It never returns secret values. This is an ingestion-gateway readiness check, not a successful login to AdMob, Google Ad Manager, Unity Ads, AppLovin, Razorpay, Stripe, or Google Play. A provider is shown as having events only after records for that provider exist in the selected project's revenue feed. Native provider OAuth/API authentication, webhook-signature verification, and scheduled ad-network report imports are separate integration work and must not be represented as connected until implemented and tested.
+The authenticated administrator UI reads `GET /api/integrations/status`. It reports only whether server-side secrets are configured, never their values. Razorpay webhook readiness requires both `RAZORPAY_WEBHOOK_SECRET` and the shared `VENTURE_INGEST_API_KEY`. This does not indicate that a real Razorpay webhook has been delivered. Native OAuth/API authentication, webhook/report adapters, and scheduled imports for other providers remain separate work and must not be represented as connected until implemented and tested.
