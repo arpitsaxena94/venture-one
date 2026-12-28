@@ -9,11 +9,13 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Financial overview built only from verified, persisted provider events. */
 @RestController
 @RequestMapping("/api/analytics/revenue")
 public class RevenueIntelligenceController {
+    private static final Pattern APP_KEY = Pattern.compile("[a-z0-9][a-z0-9-]{0,99}");
     private final JdbcTemplate jdbc;
     private final IntegrationStatusController integrationStatus;
 
@@ -25,7 +27,12 @@ public class RevenueIntelligenceController {
     @GetMapping("/overview")
     public Map<String, Object> overview(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) String sourceApp) {
+        String appKey = sourceApp == null ? "" : sourceApp.trim().toLowerCase();
+        if (!appKey.isEmpty() && !APP_KEY.matcher(appKey).matches()) {
+            throw new IllegalArgumentException("Choose a valid app workspace.");
+        }
         LocalDate end = endDate == null ? LocalDate.now() : endDate;
         LocalDate start = startDate == null ? end.minusDays(29) : startDate;
         if (start.isAfter(end) || end.isAfter(LocalDate.now()) || start.isBefore(end.minusDays(364))) {
@@ -49,9 +56,10 @@ public class RevenueIntelligenceController {
                    SUM(CASE WHEN status = 'refunded' THEN amount_minor ELSE 0 END) AS refunded_amount_minor
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
+              AND (? = '' OR regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?)
             GROUP BY source_app, provider, revenue_stream, currency
             ORDER BY currency, revenue_stream, source_app, provider
-            """, from, until);
+            """, from, until, appKey, appKey);
 
         List<Map<String, Object>> totals = jdbc.queryForList("""
             SELECT currency, revenue_stream,
@@ -63,8 +71,9 @@ public class RevenueIntelligenceController {
                      ELSE 0 END) AS net_amount_minor
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
+              AND (? = '' OR regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?)
             GROUP BY currency, revenue_stream ORDER BY currency, revenue_stream
-            """, from, until);
+            """, from, until, appKey, appKey);
 
         List<Map<String, Object>> daily = jdbc.queryForList("""
             SELECT TO_CHAR(DATE(occurred_at), 'YYYY-MM-DD') AS day,
@@ -76,9 +85,10 @@ public class RevenueIntelligenceController {
                    COUNT(*) AS event_count
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
+              AND (? = '' OR regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?)
             GROUP BY DATE(occurred_at), currency, revenue_stream
             ORDER BY DATE(occurred_at), currency, revenue_stream
-            """, from, until);
+            """, from, until, appKey, appKey);
 
         Integer missingTimestampEvents = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM venture_revenue_events WHERE occurred_at IS NULL", Integer.class);
@@ -86,6 +96,7 @@ public class RevenueIntelligenceController {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("start_date", start.toString());
         result.put("end_date", end.toString());
+        result.put("source_app_filter", appKey.isEmpty() ? "all apps" : appKey);
         result.put("currency_note", "Amounts are grouped by currency; do not add different currencies together.");
         result.put("totals", totals);
         result.put("provider_breakdown", byProvider);
