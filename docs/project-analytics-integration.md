@@ -17,6 +17,36 @@ Configure an authenticated Pub/Sub push subscription whose audience matches `GOO
 
 The endpoint records the latest verified state and notification type, not revenue amounts or user entitlements. Subscription state changes must still be applied by the app backend to its own entitlement system. Voided-purchase reconciliation and trusted financial-report imports remain separate work.
 
+## Google Play lifecycle: acknowledgement and voided purchases
+
+Both lifecycle endpoints use the existing `X-Venture-Ingest-Key` server-to-server credential. They are not exposed as unauthenticated client endpoints.
+
+### Acknowledge after entitlement grant
+
+Endpoint: `POST /api/integrations/google-play/acknowledge`.
+
+Call only after the app backend has durably granted the user entitlement. The endpoint independently re-verifies the purchase with Google, checks the requested product and purchase state, and then calls the Google Play acknowledgement API. It is idempotent when Google already reports the purchase as acknowledged.
+
+```json
+{
+  "package_name": "com.example.starhunter",
+  "product_id": "premium_monthly",
+  "purchase_type": "subscription",
+  "purchase_token": "<purchase token>",
+  "entitlement_granted": true
+}
+```
+
+Use `purchase_type=product` for a one-time in-app product. Do not set `entitlement_granted=true` until the entitlement write has succeeded. The integration key is required in `X-Venture-Ingest-Key`.
+
+### Voided-purchase reconciliation
+
+Endpoint: `GET /api/integrations/google-play/voided-purchases`.
+
+Required query parameters: `package_name`, `start_time_millis`, and `end_time_millis`. Optional: `product_type=1` (in-app) or `2` (subscription), `page_token`, and `max_results` (1–1000). Send the existing `X-Venture-Ingest-Key` header. Follow the returned `next_page_token` until empty; schedule polling with an overlapping time window to catch delayed updates.
+
+Each result is idempotently stored in `venture_google_play_voided_purchases`. Only a SHA-256 purchase-token digest is retained. The endpoint does not guess refund amounts, create negative revenue, or mutate existing revenue events. A separate trusted financial report is required to reconcile exact cash impact.
+
 ## Google Play purchase verification
 
 Endpoint: `POST /api/integrations/google-play/verify`. This server-to-server endpoint is protected by `X-Venture-Ingest-Key` and verifies the purchase token directly with the Google Play Developer API before recording a premium purchase event.
