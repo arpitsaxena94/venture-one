@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class ProjectAnalyticsControllerTest {
@@ -39,6 +40,31 @@ class ProjectAnalyticsControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void visitorTrendQueryIncludesDaysWithoutEvents() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        Map<String, Object> metrics = new java.util.LinkedHashMap<>();
+        metrics.put("event_count", 1L);
+        metrics.put("visitors_all_time", 1L);
+        metrics.put("pageviews_today", 0L);
+        metrics.put("pageviews_7d", 1L);
+        metrics.put("pageviews_30d", 1L);
+        metrics.put("visitors_today", 0L);
+        metrics.put("visitors_7d", 1L);
+        metrics.put("visitors_30d", 1L);
+        metrics.put("last_visit", null);
+        when(jdbc.queryForMap(anyString(), eq("sample-app"))).thenReturn(metrics);
+        when(jdbc.queryForList(anyString(), eq("sample-app"))).thenReturn(java.util.List.of());
+
+        ProjectAnalyticsController controller = new ProjectAnalyticsController(jdbc, "");
+        controller.projectAnalytics("sample-app");
+
+        org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc, times(3)).queryForList(sql.capture(), eq("sample-app"));
+        assertTrue(sql.getAllValues().stream()
+                .anyMatch(query -> query.contains("generate_series") && query.contains("LEFT JOIN")));
     }
 
     @Test

@@ -87,14 +87,20 @@ public class ProjectAnalyticsController {
             ) latest_visits ORDER BY occurred_at DESC LIMIT 20
             """, key);
         List<Map<String, Object>> trend = jdbc.queryForList("""
-            SELECT TO_CHAR(day_bucket, 'YYYY-MM-DD') AS day,
-                   COUNT(DISTINCT visitor_hash) AS visitors,
-                   COUNT(*) AS pageviews
-            FROM (
-              SELECT date_trunc('day', occurred_at) AS day_bucket, visitor_hash
-              FROM venture_visitor_events
-              WHERE project_key = ? AND occurred_at >= CURRENT_DATE - INTERVAL '13 days'
-            ) visits GROUP BY day_bucket ORDER BY day_bucket
+            SELECT TO_CHAR(days.day_bucket, 'YYYY-MM-DD') AS day,
+                   COUNT(DISTINCT events.visitor_hash) AS visitors,
+                   COUNT(events.event_id) AS pageviews
+            FROM generate_series(
+              CURRENT_DATE - INTERVAL '13 days',
+              CURRENT_DATE,
+              INTERVAL '1 day'
+            ) AS days(day_bucket)
+            LEFT JOIN venture_visitor_events events
+              ON events.project_key = ?
+             AND events.occurred_at >= days.day_bucket
+             AND events.occurred_at < days.day_bucket + INTERVAL '1 day'
+            GROUP BY days.day_bucket
+            ORDER BY days.day_bucket
             """, key);
         List<Map<String, Object>> revenue = jdbc.queryForList("""
             SELECT revenue_stream, provider, currency,
