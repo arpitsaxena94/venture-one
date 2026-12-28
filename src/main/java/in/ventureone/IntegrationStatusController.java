@@ -49,7 +49,9 @@ public class IntegrationStatusController {
                 && present(adManagerServiceAccount);
     }
 
-    private boolean present(String value) { return value != null && !value.isBlank(); }\n\n    @GetMapping("/api/integrations/status")
+    private boolean present(String value) { return value != null && !value.isBlank(); }
+
+    @GetMapping("/api/integrations/status")
     public Map<String, Object> status() {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("visitor_ingestion_configured", visitorIngestionConfigured);
