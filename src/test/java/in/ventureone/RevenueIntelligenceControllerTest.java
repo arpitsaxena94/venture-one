@@ -16,7 +16,7 @@ class RevenueIntelligenceControllerTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         IntegrationStatusController readiness = mock(IntegrationStatusController.class);
         when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
-        when(jdbc.queryForObject(anyString(), eq(Integer.class))).thenReturn(2);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(2);
         when(readiness.status()).thenReturn(Map.of("stripe_webhook_ready", true, "admob_reporting_ready", false));
 
         var controller = new RevenueIntelligenceController(jdbc, readiness);
@@ -36,7 +36,7 @@ class RevenueIntelligenceControllerTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         IntegrationStatusController readiness = mock(IntegrationStatusController.class);
         when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
-        when(jdbc.queryForObject(anyString(), eq(Integer.class))).thenReturn(0);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(0);
         when(readiness.status()).thenReturn(Map.of());
 
         var controller = new RevenueIntelligenceController(jdbc, readiness);
