@@ -35,6 +35,6 @@ class GooglePlayRtdnControllerTest {
         var response = controller.receive(null, java.util.Map.of());
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
-        verifyNoInteractions(verifier);
+        verify(verifier).isConfigured();
     }
 }
