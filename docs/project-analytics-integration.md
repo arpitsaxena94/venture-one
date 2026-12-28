@@ -107,3 +107,20 @@ Both endpoints are server-to-server and require `X-Venture-Ingest-Key`. Provider
 - `GET /api/integrations/status` reports whether required server credentials are configured, never exposing secret values.
 
 AdMob, Google Ad Manager, Unity Ads, and AppLovin have read-only provider report adapters. No metrics are fabricated or automatically imported into the financial ledger.
+
+## Revenue Intelligence dashboard
+
+The authenticated Venture One UI includes a Revenue Intelligence page. It reads persisted rows from `venture_revenue_events` through:
+
+`GET /api/analytics/revenue/overview?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`
+
+The endpoint defaults to the last 30 days and accepts up to 365 days. It returns:
+- Currency-separated net totals and paid/refund event counts, grouped by revenue stream.
+- App/source and provider breakdowns, including event counts and net amounts.
+- Daily trend by currency and revenue stream.
+- Provider credential-readiness flags from `GET /api/integrations/status`.
+- Count of historical events without timestamps, which cannot be safely assigned to a selected date range.
+
+The page is backed by authenticated admin session access; it does not put provider secrets in browser code. Missing provider data is shown as unavailable, not zero. Different currencies are never added together. Amounts that were not supplied by a trusted financial source remain unknown rather than being converted to zero.
+
+**Reconciliation boundary:** Razorpay, Stripe, and Google Play verified events can appear in the persisted payment ledger. AdMob, Google Ad Manager, Unity Ads, and AppLovin report adapters currently read provider reports only. Their estimates are not imported into the ledger, and the dashboard does not claim those estimates are reconciled against cash settlements. Provider report credentials and explicit app/account/currency mappings must be configured before a later reconciliation/import workflow can safely be enabled.
