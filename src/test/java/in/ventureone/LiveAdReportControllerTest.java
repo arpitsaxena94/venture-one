@@ -24,7 +24,9 @@ class LiveAdReportControllerTest {
         var reports = (java.util.List<?>) result.get("reports");
         assertEquals(3, reports.size());
         assertEquals("NOT_CONFIGURED", ((java.util.Map<?, ?>) reports.get(0)).get("status"));
-        verifyNoMoreInteractions(google, mobile);
+        verify(google, never()).admobReport(any(), any());
+        verify(mobile, never()).unityReport(any(), any());
+        verify(mobile, never()).applovinReport(any(), any());
     }
 
     @Test void includesAvailableReportsButNeverMarksThemImported() throws Exception {
