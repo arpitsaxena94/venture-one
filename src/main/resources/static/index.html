@@ -9,7 +9,7 @@
 @media(max-width:720px){.auth-overlay{padding:12px;align-items:flex-start}.auth-shell{grid-template-columns:1fr;min-height:0;border-radius:20px;margin:auto}.auth-visual{display:none}.auth-panel{padding:34px 25px}.auth-mobile-brand{display:block}.auth-icon{margin-bottom:20px}.auth-panel h1{font-size:24px}.session-chip{display:none}}
 </style></head><body><div class="app">
 <aside class="sidebar"><div class="brand">VENTURE <span>ONE</span></div><div class="navgroup">Workspace</div><nav class="nav" id="sideNav">
-<button class="active" data-page="dashboard">▦ &nbsp; Overview</button><button data-page="startups">◈ &nbsp; Startup Portfolio</button><button data-page="finance">₹ &nbsp; Finance</button><button data-page="analytics">▥ &nbsp; Project Analytics</button><button data-page="projects">✓ &nbsp; Projects & Tasks</button><button data-page="crm">◎ &nbsp; CRM & Sales</button><button data-page="team">♙ &nbsp; Team & HR</button><button data-page="inventory">▤ &nbsp; Inventory</button><button data-page="marketing">↗ &nbsp; Marketing</button><button data-page="social">◎ &nbsp; Social Media</button><button data-page="assistant">✦ &nbsp; AI Business Assistant</button><button data-page="connectors">⌁ &nbsp; System Connectors</button><button data-page="documents">▧ &nbsp; Documents</button><button data-page="reports">▥ &nbsp; Reports</button><div class="navgroup">Manage</div><button data-page="settings">⚙ &nbsp; Settings & Backup</button></nav></aside>
+<button class="active" data-page="dashboard">▦ &nbsp; Overview</button><button data-page="startups">◈ &nbsp; Startup Portfolio</button><button data-page="finance">₹ &nbsp; Finance</button><button data-page="analytics">▥ &nbsp; Project Analytics</button><button data-page="revenue">▤ &nbsp; Revenue Intelligence</button><button data-page="projects">✓ &nbsp; Projects & Tasks</button><button data-page="crm">◎ &nbsp; CRM & Sales</button><button data-page="team">♙ &nbsp; Team & HR</button><button data-page="inventory">▤ &nbsp; Inventory</button><button data-page="marketing">↗ &nbsp; Marketing</button><button data-page="social">◎ &nbsp; Social Media</button><button data-page="assistant">✦ &nbsp; AI Business Assistant</button><button data-page="connectors">⌁ &nbsp; System Connectors</button><button data-page="documents">▧ &nbsp; Documents</button><button data-page="reports">▥ &nbsp; Reports</button><div class="navgroup">Manage</div><button data-page="settings">⚙ &nbsp; Settings & Backup</button></nav></aside>
 <main class="main"><header class="top"><div><h1 id="pageTitle">Business overview</h1><p id="pageSub">Your startups, one command centre.</p></div><div class="actions"><select id="workspaceFilter" aria-label="Select startup" style="max-width:175px;padding:9px;border:1px solid var(--line);border-radius:9px;background:white"><option value="all">All startups</option></select><button class="btn" onclick="openQuickStartup()">+ Add startup</button><span class="session-chip">● Secure session</span></div></header>
 <section id="dashboard" class="page active">
 <div class="grid" id="dashMetrics"></div>
@@ -94,8 +94,30 @@
 <div class="card" style="margin-top:14px"><h3 class="paneltitle">Ask Venture One</h3><div id="aiChat" style="min-height:180px;max-height:430px;overflow:auto;padding:4px 0"><div class="notice">Hello! Ask me about revenue, expenses, profit, tasks, leads, inventory, social media or business priorities.</div></div><form id="aiForm" style="display:flex;gap:8px;align-items:flex-end;margin-top:12px"><label class="field" style="flex:1;margin:0">Your question<input id="aiQuestion" required maxlength="500" placeholder="e.g. Which startup has the highest revenue?"></label><button class="btn" id="aiSend">Ask</button></form><p class="muted" style="font-size:11px;margin-bottom:0">Privacy: the question and current Venture One workspace data are processed by your own Venture One backend. This version uses grounded business analytics; no external AI provider or API key is required.</p></div>
 <div class="card" style="margin-top:14px"><h3 class="paneltitle">Recommended actions</h3><div id="aiActions" class="muted">Your action list will appear here.</div></div>
 </section>
+<section id="revenue" class="page">
+ <div class="card">
+  <div class="sectionhead" style="margin-top:0"><div><h2>Revenue Intelligence</h2><p>One view of verified payments, refunds, ad revenue events and provider readiness.</p></div><button class="btn secondary small" onclick="loadRevenueIntelligence()">Refresh</button></div>
+  <div class="formgrid" style="align-items:end">
+   <label class="field">From date<input id="riStart" type="date"></label>
+   <label class="field">To date<input id="riEnd" type="date"></label>
+  </div>
+  <div id="riStatus" class="notice">Loading verified revenue records…</div>
+ </div>
+ <div class="sectionhead"><div><h2>Financial totals</h2><p>Separate currency and revenue stream totals. Different currencies are never added together.</p></div></div>
+ <div id="riTotals" class="grid"></div>
+ <div class="grid two" style="margin-top:14px">
+  <div class="card"><h3 class="paneltitle">Provider & app breakdown</h3><div class="tablewrap" id="riProviders"></div></div>
+  <div class="card"><h3 class="paneltitle">Daily revenue trend</h3><div class="tablewrap" id="riDaily"></div></div>
+ </div>
+ <div class="card" style="margin-top:14px">
+  <h3 class="paneltitle">Provider connection & reconciliation status</h3>
+  <p class="muted">Readiness means credentials are configured. Events received means records exist in the verified ledger. These are different checks.</p>
+  <div class="tablewrap" id="riReadiness"></div>
+ </div>
+ <div class="notice" style="margin-top:14px" id="riReconciliationNote">Provider report estimates are kept separate from captured payments until explicit currency, app mapping and reconciliation rules are configured.</div>
+</section>
 <section id="settings" class="page"><div class="grid two"><div class="card"><h3 class="paneltitle">Data backup & restore</h3><p class="muted">Export all startup workspaces and records to a JSON backup file. Restore it on this device/browser later.</p><div class="actions"><button class="btn" onclick="backup()">Download backup</button><label class="btn secondary" for="restoreFile">Restore backup</label><input id="restoreFile" class="hidden" type="file" accept="application/json"></div></div><div class="card"><h3 class="paneltitle">Export reports</h3><p class="muted">Download spreadsheet-compatible report or print/save PDF.</p><div class="actions"><button class="btn" onclick="exportCSV()">Export CSV</button><button class="btn secondary" onclick="window.print()">Print / Save PDF</button></div></div></div><div class="card" style="margin-top:14px"><h3 class="paneltitle">Application information</h3><p>VENTURE ONE • Multi-startup business manager • INR ₹</p><div class="notice">Data is stored in the central Neon PostgreSQL database through the Java backend. Administrator sign-in protects access to the cloud workspace. Live bank integration and automatic push notifications are not configured. Back up your data regularly. Avoid storing passwords, OTPs, bank PINs or sensitive identity documents here.</div></div><div class="card" style="margin-top:14px"><h3 class="paneltitle">Danger zone</h3><button class="btn danger" onclick="clearAll()">Delete all application data</button></div></section>
-</main><nav class="mobilebar" id="mobileNav"><button class="active" data-page="dashboard"><span>▦</span>Home</button><button data-page="startups"><span>◈</span>Startups</button><button data-page="finance"><span>₹</span>Finance</button><button data-page="analytics"><span>▥</span>Analytics</button><button data-page="projects"><span>✓</span>Tasks</button><button data-page="crm"><span>◎</span>CRM</button><button data-page="reports"><span>▥</span>Reports</button><button data-page="assistant"><span>✦</span>AI</button><button data-page="settings"><span>⚙</span>More</button></nav><button id="globalLogout" class="btn logout logout-fixed" type="button" onclick="logout()" aria-label="Log out of Venture One">↪ &nbsp; Log out</button><div id="toast" class="toast hidden"></div><div id="loginOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+</main><nav class="mobilebar" id="mobileNav"><button class="active" data-page="dashboard"><span>▦</span>Home</button><button data-page="startups"><span>◈</span>Startups</button><button data-page="finance"><span>₹</span>Finance</button><button data-page="analytics"><span>▥</span>Analytics</button><button data-page="revenue"><span>▤</span>Revenue</button><button data-page="projects"><span>✓</span>Tasks</button><button data-page="crm"><span>◎</span>CRM</button><button data-page="reports"><span>▥</span>Reports</button><button data-page="assistant"><span>✦</span>AI</button><button data-page="settings"><span>⚙</span>More</button></nav><button id="globalLogout" class="btn logout logout-fixed" type="button" onclick="logout()" aria-label="Log out of Venture One">↪ &nbsp; Log out</button><div id="toast" class="toast hidden"></div><div id="loginOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
   <div class="auth-shell">
     <div class="auth-visual"><div class="auth-brand">VENTURE <b>ONE</b></div><div class="auth-orbit orbit-one"></div><div class="auth-orbit orbit-two"></div><div class="auth-copy"><span class="auth-kicker">YOUR BUSINESS COMMAND CENTRE</span><h2>One clear view.<br>Every venture.</h2><p>Manage your startup portfolio, track performance and keep every workspace connected.</p></div><div class="auth-foot">PRIVATE WORKSPACE · NEON POSTGRESQL</div></div>
     <div class="auth-panel"><div class="auth-mobile-brand">VENTURE <b>ONE</b></div><div class="auth-icon">✦</div><span class="auth-kicker">WELCOME BACK</span><h1 id="loginTitle">Sign in to Venture One</h1><p class="auth-sub">Use your administrator account to securely open your business workspace.</p>
@@ -137,13 +159,53 @@ function go(page){
  currentPage=page;
  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===page));
  document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
- const names={dashboard:['Business overview','Your startups, one command centre.'],analytics:['Project analytics','Per-project visitors, ads and premium revenue.'],startups:['Startup portfolio','Manage independent business workspaces.'],finance:['Finance & accounting','Track income, expenses and cash flow.'],projects:['Projects & tasks','Keep execution and deadlines visible.'],crm:['CRM & sales','Manage leads and customer relationships.'],team:['Team & HR','Your people and monthly salary commitments.'],inventory:['Inventory','Stock, quantities and reorder levels.'],marketing:['Marketing','Campaign budgets and lead generation.'],social:['Social Media Manager','Manage accounts, growth and platform revenue.'],connectors:['System Connectors','Monitor local and cloud business systems.'],documents:['Documents','Keep a register of important business records.'],reports:['Reports & analytics','Compare performance across startups.'],assistant:['AI Business Assistant','Ask questions and get data-grounded business insights.'],settings:['Settings & backup','Protect and export your local business data.']};
+ const names={dashboard:['Business overview','Your startups, one command centre.'],analytics:['Project analytics','Per-project visitors, ads and premium revenue.'],startups:['Startup portfolio','Manage independent business workspaces.'],finance:['Finance & accounting','Track income, expenses and cash flow.'],projects:['Projects & tasks','Keep execution and deadlines visible.'],crm:['CRM & sales','Manage leads and customer relationships.'],team:['Team & HR','Your people and monthly salary commitments.'],inventory:['Inventory','Stock, quantities and reorder levels.'],marketing:['Marketing','Campaign budgets and lead generation.'],social:['Social Media Manager','Manage accounts, growth and platform revenue.'],connectors:['System Connectors','Monitor local and cloud business systems.'],documents:['Documents','Keep a register of important business records.'],reports:['Reports & analytics','Compare performance across startups.'],assistant:['AI Business Assistant','Ask questions and get data-grounded business insights.'],revenue:['Revenue intelligence','Verified payment events, ad revenue and provider reconciliation.'],settings:['Settings & backup','Protect and export your local business data.']};
  $('pageTitle').textContent=names[page][0];
  $('pageSub').textContent=names[page][1];
  render();
  if(page==='finance')loadRevenueSummary();
+ if(page==='revenue')loadRevenueIntelligence();
  if(page==='analytics')loadProjectAnalytics();
 }
+
+function formatMinor(value,currency){if(value==null)return 'Not reported';try{return (Number(value)/100).toLocaleString('en-IN',{style:'currency',currency:currency||'INR',maximumFractionDigits:2})}catch(e){return (Number(value)/100).toFixed(2)+' '+(currency||'')}}
+function providerReadinessRows(status,breakdown){
+ const configs=[
+  ['Razorpay','razorpay_webhook_ready','RAZORPAY','Premium · webhook'],
+  ['Stripe','stripe_webhook_ready','STRIPE','Premium · webhook'],
+  ['Google Play Billing','google_play_purchase_verification_ready','GOOGLE_PLAY','Premium · purchase verification'],
+  ['AdMob','admob_reporting_ready','ADMOB','Ads · network report'],
+  ['Google Ad Manager','google_ad_manager_reporting_ready','GOOGLE_AD_MANAGER','Ads · interactive report'],
+  ['Unity Ads','unity_ads_reporting_ready','UNITY_ADS','Ads · monetization stats'],
+  ['AppLovin MAX','applovin_max_reporting_ready','APPLOVIN','Ads · revenue report']
+ ];
+ return configs.map(([name,key,provider,stream])=>{
+  const rows=(breakdown||[]).filter(x=>String(x.provider||'').toUpperCase()===provider);
+  const events=rows.reduce((n,x)=>n+Number(x.event_count||0),0);
+  const ready=!!status?.[key];
+  return '<tr><td><b>'+esc(name)+'</b><span class="muted">'+esc(stream)+'</span></td><td><span class="pill">'+(ready?'Credentials ready':'Credentials pending')+'</span></td><td>'+(events?events.toLocaleString('en-IN')+' ledger events':'No ledger events in range')+'</td><td>'+(ready&&events?'Ready · events received':ready?'Ready · awaiting events':events?'Events exist · report credentials pending':'Not connected / awaiting setup')+'</td></tr>';
+ }).join('');
+}
+async function loadRevenueIntelligence(){
+ const status=$('riStatus');if(!status)return;
+ const end=$('riEnd'),start=$('riStart');
+ if(!end.value)end.value=today();
+ if(!start.value){const d=new Date();d.setDate(d.getDate()-29);start.value=d.toISOString().slice(0,10)}
+ if(start.value>end.value){status.textContent='Start date must be on or before end date.';return}
+ status.textContent='Loading verified financial events…';
+ try{
+  const data=await api('/api/analytics/revenue/overview?startDate='+encodeURIComponent(start.value)+'&endDate='+encodeURIComponent(end.value));
+  const totals=data.totals||[],providers=data.provider_breakdown||[],daily=data.daily_trend||[];
+  $('riTotals').innerHTML=totals.length?totals.map(x=>metric((x.revenue_stream==='ads'?'Ads revenue':x.revenue_stream==='premium'?'Premium revenue':'Other revenue')+' · '+x.currency,formatMinor(x.net_amount_minor,x.currency),Number(x.paid_events||0)+' paid/earned · '+Number(x.refund_events||0)+' refunds')).join(''):'<div class="card empty">No verified revenue events in this date range. This is not proof that revenue is zero at the providers.</div>';
+  $('riProviders').innerHTML=providers.length?'<table><thead><tr><th>App / source</th><th>Provider</th><th>Stream</th><th>Currency</th><th>Net</th><th>Events</th></tr></thead><tbody>'+providers.map(x=>'<tr><td>'+esc(x.source_app)+'</td><td><span class="pill">'+esc(x.provider)+'</span></td><td>'+esc(x.revenue_stream)+'</td><td>'+esc(x.currency)+'</td><td>'+formatMinor(x.net_amount_minor,x.currency)+'</td><td>'+esc(x.event_count)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No provider events received in this period.</div>';
+  $('riDaily').innerHTML=daily.length?'<table><thead><tr><th>Date</th><th>Stream</th><th>Currency</th><th>Net amount</th></tr></thead><tbody>'+daily.slice(-30).reverse().map(x=>'<tr><td>'+esc(x.day)+'</td><td>'+esc(x.revenue_stream)+'</td><td>'+esc(x.currency)+'</td><td>'+formatMinor(x.net_amount_minor,x.currency)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Daily trend will appear after verified revenue events arrive.</div>';
+  $('riReadiness').innerHTML='<table><thead><tr><th>Provider</th><th>API readiness</th><th>Ledger events</th><th>Reconciliation</th></tr></thead><tbody>'+providerReadinessRows(data.provider_readiness,providers)+'</tbody></table>';
+  $('riReconciliationNote').textContent=data.reconciliation_note+' '+Number(data.events_without_timestamp||0)+' historical event(s) have no timestamp and are excluded from the selected date range.';
+  status.textContent='Showing verified ledger records from '+data.start_date+' to '+data.end_date+'. Missing provider data is shown as unavailable, never as zero.';
+  status.className='notice';
+ }catch(error){status.textContent='Revenue dashboard unavailable: '+error.message;status.className='notice negative'}
+}
+
 async function loadRevenueSummary(){
  const target=$('revenueEvents');
  if(!target)return;

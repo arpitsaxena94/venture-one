@@ -1,0 +1,44 @@
+package in.ventureone;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class RevenueIntelligenceControllerTest {
+    @Test void returnsVerifiedLedgerTotalsAndProviderReadiness() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        IntegrationStatusController readiness = mock(IntegrationStatusController.class);
+        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
+        when(jdbc.queryForObject(anyString(), eq(Integer.class))).thenReturn(2);
+        when(readiness.status()).thenReturn(Map.of("stripe_webhook_ready", true, "admob_reporting_ready", false));
+
+        var controller = new RevenueIntelligenceController(jdbc, readiness);
+        var result = controller.overview(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-28"));
+
+        assertEquals("2026-12-01", result.get("start_date"));
+        assertEquals("2026-12-28", result.get("end_date"));
+        assertEquals(2, result.get("events_without_timestamp"));
+        assertEquals(false, ((Map<?, ?>) result.get("provider_readiness")).get("admob_reporting_ready"));
+        assertTrue(result.containsKey("provider_breakdown"));
+        assertTrue(result.containsKey("daily_trend"));
+        verify(jdbc, times(3)).queryForList(anyString(), any(Object[].class));
+    }
+
+    @Test void rejectsInvalidDateRangeBeforeQueryingDatabase() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        IntegrationStatusController readiness = mock(IntegrationStatusController.class);
+        var controller = new RevenueIntelligenceController(jdbc, readiness);
+
+        assertThrows(IllegalArgumentException.class, () -> controller.overview(
+                LocalDate.parse("2026-12-29"), LocalDate.parse("2026-12-28")));
+        verifyNoInteractions(jdbc);
+        verifyNoInteractions(readiness);
+    }
+}
