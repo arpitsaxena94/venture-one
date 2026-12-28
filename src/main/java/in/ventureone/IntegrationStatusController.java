@@ -9,19 +9,21 @@ import java.util.Map;
 
 /**
  * Reports server-side ingestion readiness without exposing secret values.
- * A configured shared ingestion key is not proof that a third-party provider
- * account is authenticated or that its webhook/report feed is active.
+ * Shared ingestion keys do not prove provider authentication or event delivery.
  */
 @RestController
 public class IntegrationStatusController {
     private final boolean visitorIngestionConfigured;
     private final boolean revenueIngestionConfigured;
+    private final boolean razorpayWebhookConfigured;
 
     public IntegrationStatusController(
             @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String visitorKey,
-            @Value("${VENTURE_INGEST_API_KEY:}") String revenueKey) {
+            @Value("${VENTURE_INGEST_API_KEY:}") String revenueKey,
+            @Value("${RAZORPAY_WEBHOOK_SECRET:}") String razorpayWebhookSecret) {
         this.visitorIngestionConfigured = visitorKey != null && visitorKey.length() >= 32;
         this.revenueIngestionConfigured = revenueKey != null && revenueKey.length() >= 32;
+        this.razorpayWebhookConfigured = razorpayWebhookSecret != null && !razorpayWebhookSecret.isBlank();
     }
 
     @GetMapping("/api/integrations/status")
@@ -29,8 +31,10 @@ public class IntegrationStatusController {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("visitor_ingestion_configured", visitorIngestionConfigured);
         result.put("revenue_ingestion_configured", revenueIngestionConfigured);
+        result.put("razorpay_webhook_secret_configured", razorpayWebhookConfigured);
+        result.put("razorpay_webhook_ready", razorpayWebhookConfigured && revenueIngestionConfigured);
         result.put("provider_native_auth_configured", false);
-        result.put("note", "Ingestion-key readiness is separate from provider account authentication and event delivery.");
+        result.put("note", "Razorpay webhook readiness requires its webhook secret and the shared revenue ingestion key; other provider connections remain separate.");
         return result;
     }
 }
