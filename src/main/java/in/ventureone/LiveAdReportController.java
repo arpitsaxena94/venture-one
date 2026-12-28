@@ -48,6 +48,52 @@ public class LiveAdReportController {
         return result;
     }
 
+
+    @PostMapping("/google-ad-manager/run")
+    public Map<String, Object> runGoogleAdManagerReport() throws Exception {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("provider", "GOOGLE_AD_MANAGER");
+        result.put("estimated", true);
+        result.put("ledger_imported", false);
+        if (!google.adManagerConfigured()) {
+            result.put("status", "NOT_CONFIGURED");
+            result.put("message", "Google Ad Manager credentials and saved report ID are not configured.");
+            return result;
+        }
+        try {
+            JsonNode data = google.runAdManagerReport();
+            result.put("status", "RUNNING");
+            result.put("data", data);
+        } catch (Exception ex) {
+            result.put("status", "ERROR");
+            result.put("message", safeMessage(ex));
+        }
+        return result;
+    }
+
+    @GetMapping("/google-ad-manager/runs/{operationId}")
+    public Map<String, Object> getGoogleAdManagerReport(@PathVariable String operationId,
+            @RequestParam(required = false) String pageToken) throws Exception {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("provider", "GOOGLE_AD_MANAGER");
+        result.put("estimated", true);
+        result.put("ledger_imported", false);
+        if (!google.adManagerConfigured()) {
+            result.put("status", "NOT_CONFIGURED");
+            result.put("message", "Google Ad Manager credentials are not configured.");
+            return result;
+        }
+        try {
+            JsonNode data = google.getAdManagerReportRun(operationId, pageToken);
+            result.put("status", data.path("status").asText("RUNNING"));
+            result.put("data", data);
+        } catch (Exception ex) {
+            result.put("status", "ERROR");
+            result.put("message", safeMessage(ex));
+        }
+        return result;
+    }
+
     private Map<String, Object> fetch(String provider, String currency, boolean configured, ReportCall call) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("provider", provider);
