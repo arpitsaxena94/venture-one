@@ -81,4 +81,4 @@ The purchase token is never stored; only its SHA-256 digest is stored for idempo
 - `POST /api/integrations/analytics/visitors` uses `X-Venture-Analytics-Key` for consented, anonymized visitor hashes.
 - `GET /api/integrations/status` reports whether required server credentials are configured, never exposing secret values.
 
-AdMob, Google Ad Manager, Unity Ads, and AppLovin still need provider-specific API/report adapters. No metrics are fabricated.
+AdMob, Google Ad Manager, Unity Ads, and AppLovin have read-only provider report adapters. No metrics are fabricated or automatically imported into the financial ledger.
