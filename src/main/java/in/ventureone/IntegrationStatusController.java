@@ -14,6 +14,7 @@ public class IntegrationStatusController {
     private final boolean razorpayWebhookConfigured;
     private final boolean stripeWebhookConfigured;
     private final boolean googlePlayConfigured;
+    private final boolean googlePlayRtdnConfigured;
 
     public IntegrationStatusController(
             @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String visitorKey,
