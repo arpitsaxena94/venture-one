@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class LiveAdReportControllerTest {
-    @Test void reportsUnconfiguredProvidersWithoutCallingExternalApis() {
+    @Test void reportsUnconfiguredProvidersWithoutCallingExternalApis() throws Exception {
         GoogleAdsReportingService google = mock(GoogleAdsReportingService.class);
         MobileAdsReportingService mobile = mock(MobileAdsReportingService.class);
         when(google.admobConfigured()).thenReturn(false);
