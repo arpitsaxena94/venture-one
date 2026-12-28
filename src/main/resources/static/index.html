@@ -102,12 +102,19 @@
    <label class="field">To date<input id="riEnd" type="date"></label>
   </div>
   <div id="riStatus" class="notice">Loading verified revenue records…</div>
+  <div class="actions" style="margin-top:12px"><button class="btn" onclick="loadLiveAdReports()">Fetch live ad network reports</button><span class="muted">Read-only estimates · no ledger import</span></div>
+  <div id="riLiveStatus" class="notice" style="margin-top:10px">Live ad reports are fetched only when requested.</div>
  </div>
  <div class="sectionhead"><div><h2>Financial totals</h2><p>Separate currency and revenue stream totals. Different currencies are never added together.</p></div></div>
  <div id="riTotals" class="grid"></div>
  <div class="grid two" style="margin-top:14px">
   <div class="card"><h3 class="paneltitle">Provider & app breakdown</h3><div class="tablewrap" id="riProviders"></div></div>
   <div class="card"><h3 class="paneltitle">Daily revenue trend</h3><div class="tablewrap" id="riDaily"></div></div>
+ </div>
+ <div class="card" style="margin-top:14px">
+  <h3 class="paneltitle">Live ad network reports · estimates only</h3>
+  <p class="muted">Live report data from AdMob, Unity Ads and AppLovin MAX. These provider estimates are deliberately kept separate from verified payments.</p>
+  <div id="riLiveReports" class="grid"></div>
  </div>
  <div class="card" style="margin-top:14px">
   <h3 class="paneltitle">Provider connection & reconciliation status</h3>
@@ -186,6 +193,27 @@ function providerReadinessRows(status,breakdown){
   return '<tr><td><b>'+esc(name)+'</b><span class="muted">'+esc(stream)+'</span></td><td><span class="pill">'+(ready?'Credentials ready':'Credentials pending')+'</span></td><td>'+(events?events.toLocaleString('en-IN')+' ledger events':'No ledger events in range')+'</td><td>'+(ready&&events?'Ready · events received':ready?'Ready · awaiting events':events?'Events exist · report credentials pending':'Not connected / awaiting setup')+'</td></tr>';
  }).join('');
 }
+
+async function loadLiveAdReports(){
+ const target=$('riLiveReports'),status=$('riLiveStatus');if(!target||!status)return;
+ const start=$('riStart').value,end=$('riEnd').value;
+ if(!start||!end||start>end){status.textContent='Select a valid report date range first.';return}
+ const days=(new Date(end+'T00:00:00')-new Date(start+'T00:00:00'))/86400000;
+ if(days>44){status.textContent='Live ad reports support a maximum 45-day range. Shorten the selected dates.';return}
+ status.textContent='Requesting live provider reports…';target.innerHTML='<div class="empty">Fetching provider reports…</div>';
+ try{
+  const data=await api('/api/analytics/revenue/provider-reports?startDate='+encodeURIComponent(start)+'&endDate='+encodeURIComponent(end));
+  const reports=data.reports||[];
+  target.innerHTML=reports.map(r=>{
+   const available=r.status==='AVAILABLE';
+   const rows=r.data?.row_count??r.data?.rowCount??(Array.isArray(r.data?.rows)?r.data.rows.length:0);
+   const detail=available?'<p class="muted">'+esc(rows)+' report row(s) · '+esc(r.data?.source||r.provider)+'</p><details><summary>View provider response</summary><pre class="codeblock" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto">'+esc(JSON.stringify(r.data?.rows??r.data,null,2))+'</pre></details>':'<p class="muted">'+esc(r.message||'Not configured')+'</p>';
+   return '<div class="card"><div class="sectionhead" style="margin-top:0"><b>'+esc(r.provider)+'</b><span class="pill">'+(available?'Report available':r.status==='NOT_CONFIGURED'?'Credentials pending':'Provider error')+'</span></div><p class="muted">'+(r.currency?'Currency: '+esc(r.currency):'Provider-reported currency')+' · Estimated report · Not imported</p>'+detail+'</div>';
+  }).join('')||'<div class="empty">No provider report adapters are available.</div>';
+  status.textContent='Live report request completed for '+data.start_date+' to '+data.end_date+'. Reports are estimates only; ledger_imported=false.';
+ }catch(error){status.textContent='Could not fetch live ad reports: '+error.message;target.innerHTML='<div class="empty">Provider report request failed.</div>'}
+}
+
 async function loadRevenueIntelligence(){
  const status=$('riStatus');if(!status)return;
  const end=$('riEnd'),start=$('riStart');

@@ -124,3 +124,19 @@ The endpoint defaults to the last 30 days and accepts up to 365 days. It returns
 The page is backed by authenticated admin session access; it does not put provider secrets in browser code. Missing provider data is shown as unavailable, not zero. Different currencies are never added together. Amounts that were not supplied by a trusted financial source remain unknown rather than being converted to zero.
 
 **Reconciliation boundary:** Razorpay, Stripe, and Google Play verified events can appear in the persisted payment ledger. AdMob, Google Ad Manager, Unity Ads, and AppLovin report adapters currently read provider reports only. Their estimates are not imported into the ledger, and the dashboard does not claim those estimates are reconciled against cash settlements. Provider report credentials and explicit app/account/currency mappings must be configured before a later reconciliation/import workflow can safely be enabled.
+
+
+## Live ad report hub
+
+The Revenue Intelligence page can request read-only live ad network reports using the authenticated administrator session:
+
+`GET /api/analytics/revenue/provider-reports?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`
+
+Supported providers:
+- AdMob Network Report API (USD report localization).
+- Unity Monetization Stats API (provider-reported currency).
+- AppLovin MAX Revenue Reporting API (USD).
+
+The endpoint uses a maximum 45-day date window, calls only adapters whose credentials are configured, and returns each provider's status independently. Provider failures do not hide successful reports from other providers.
+
+Every result is explicitly marked as an estimate and `ledger_imported=false`. This endpoint does not insert or update database rows. Ad network estimates, impressions and eCPM must not be treated as settlement statements or combined with Razorpay/Stripe/Google Play payment totals. Google Ad Manager remains available through its existing asynchronous run/poll integration and is not included in this synchronous three-provider report call.
