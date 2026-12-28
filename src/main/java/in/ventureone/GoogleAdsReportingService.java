@@ -76,7 +76,8 @@ public class GoogleAdsReportingService {
         ObjectNode localization = spec.putObject("localizationSettings");
         localization.put("currencyCode", "USD");
         localization.put("languageCode", "en-US");
-        ObjectNode request = mapper.createObjectNode();\n        request.set("reportSpec", spec);
+        ObjectNode request = mapper.createObjectNode();
+        request.set("reportSpec", spec);
         String url = "https://admob.googleapis.com/v1/" + parent + "/networkReport:generate";
         ResponseEntity<String> response = http.exchange(url, HttpMethod.POST,
                 new HttpEntity<>(request, googleHeaders(admobCredentials)), String.class);
