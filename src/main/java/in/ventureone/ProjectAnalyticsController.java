@@ -112,6 +112,40 @@ public class ProjectAnalyticsController {
             GROUP BY revenue_stream, provider, currency
             ORDER BY revenue_stream, provider, currency
             """, key);
+        List<Map<String, Object>> dailyRevenue = jdbc.queryForList("""
+            WITH days AS (
+              SELECT generate_series(
+                CURRENT_DATE - INTERVAL '13 days',
+                CURRENT_DATE,
+                INTERVAL '1 day'
+              ) AS day_bucket
+            ), streams AS (
+              SELECT DISTINCT currency, revenue_stream
+              FROM venture_revenue_events
+              WHERE regexp_replace(regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g'), '(^-|-$)', '', 'g') = ?
+                AND occurred_at >= CURRENT_DATE - INTERVAL '13 days'
+            )
+            SELECT TO_CHAR(days.day_bucket, 'YYYY-MM-DD') AS day,
+                   streams.currency,
+                   streams.revenue_stream,
+                   COALESCE(SUM(CASE
+                     WHEN events.status = 'refunded' THEN -COALESCE(events.amount_minor, 0)
+                     WHEN events.status IN ('captured','succeeded','purchased','earned') THEN COALESCE(events.amount_minor, 0)
+                     ELSE 0 END), 0) AS net_amount_minor,
+                   COUNT(events.event_id) AS event_count
+            FROM days
+            CROSS JOIN streams
+            LEFT JOIN venture_revenue_events events
+              ON events.source_app IS NOT NULL
+             AND regexp_replace(regexp_replace(lower(events.source_app), '[^a-z0-9]+', '-', 'g'), '(^-|-$)', '', 'g') = ?
+             AND events.currency = streams.currency
+             AND events.revenue_stream = streams.revenue_stream
+             AND events.occurred_at >= days.day_bucket
+             AND events.occurred_at < days.day_bucket + INTERVAL '1 day'
+            GROUP BY days.day_bucket, streams.currency, streams.revenue_stream
+            ORDER BY days.day_bucket, streams.currency, streams.revenue_stream
+            """, key, key);
+
         if (((Number) visitors.get("event_count")).longValue() == 0) {
             visitors.put("pageviews_30d", null);
             visitors.put("visitors_30d", null);
@@ -123,6 +157,7 @@ public class ProjectAnalyticsController {
         result.put("visitor_trend", trend);
         result.put("recent_visitors", recent);
         result.put("revenue", revenue);
+        result.put("daily_revenue_trend", dailyRevenue);
         result.put("data_note", "Only ingested, verified events are included. Missing integrations are unknown, not zero.");
         return ResponseEntity.ok(result);
     }
