@@ -50,6 +50,8 @@ public class IntegrationStatusController {
                 && present(admobClientSecret) && present(admobRefreshToken);
         this.adManagerConfigured = present(adManagerNetworkCode) && present(adManagerReportId)
                 && present(adManagerServiceAccount);
+        this.unityConfigured = present(unityOrganizationId) && present(unityApiKey);
+        this.applovinConfigured = present(applovinReportKey);
     }
 
     private boolean present(String value) { return value != null && !value.isBlank(); }
@@ -71,6 +73,10 @@ public class IntegrationStatusController {
         result.put("admob_reporting_ready", admobConfigured && revenueIngestionConfigured);
         result.put("google_ad_manager_credentials_configured", adManagerConfigured);
         result.put("google_ad_manager_reporting_ready", adManagerConfigured && revenueIngestionConfigured);
+        result.put("unity_ads_credentials_configured", unityConfigured);
+        result.put("unity_ads_reporting_ready", unityConfigured && revenueIngestionConfigured);
+        result.put("applovin_max_report_key_configured", applovinConfigured);
+        result.put("applovin_max_reporting_ready", applovinConfigured && revenueIngestionConfigured);
         result.put("unity_ads_credentials_configured", unityConfigured);
         result.put("unity_ads_reporting_ready", unityConfigured && revenueIngestionConfigured);
         result.put("applovin_max_report_key_configured", applovinConfigured);
