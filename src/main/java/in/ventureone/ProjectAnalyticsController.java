@@ -68,9 +68,13 @@ public class ProjectAnalyticsController {
 
         Map<String, Object> visitors = jdbc.queryForMap("""
             SELECT COUNT(*) AS event_count,
+                   COUNT(DISTINCT visitor_hash) AS visitors_all_time,
+                   COUNT(*) FILTER (WHERE occurred_at >= CURRENT_DATE) AS pageviews_today,
+                   COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '7 days') AS pageviews_7d,
                    COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS pageviews_30d,
-                   COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS visitors_30d,
+                   COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= CURRENT_DATE) AS visitors_today,
                    COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '7 days') AS visitors_7d,
+                   COUNT(DISTINCT visitor_hash) FILTER (WHERE occurred_at >= NOW() - INTERVAL '30 days') AS visitors_30d,
                    MAX(occurred_at) AS last_visit
             FROM venture_visitor_events WHERE project_key = ?
             """, key);
