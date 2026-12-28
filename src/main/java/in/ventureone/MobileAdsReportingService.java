@@ -48,7 +48,7 @@ public class MobileAdsReportingService {
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
         String body = http.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), String.class).getBody();
         JsonNode data = mapper.readTree(body);
-        return wrap("UNITY_ADS", "USD", start, end, data, "Unity Monetization Stats API");
+        return wrap("UNITY_ADS", null, start, end, data, "Unity Monetization Stats API");
     }
 
     public JsonNode applovinReport(LocalDate start, LocalDate end) throws Exception {
@@ -75,7 +75,7 @@ public class MobileAdsReportingService {
                           JsonNode rows, String source) {
         var result = mapper.createObjectNode();
         result.put("provider", provider);
-        result.put("currency", currency);
+        if (currency != null) result.put("currency", currency);
         result.put("start_date", start.toString());
         result.put("end_date", end.toString());
         result.set("rows", rows);
