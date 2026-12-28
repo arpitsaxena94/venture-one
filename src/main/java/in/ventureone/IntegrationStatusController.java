@@ -15,6 +15,8 @@ public class IntegrationStatusController {
     private final boolean stripeWebhookConfigured;
     private final boolean googlePlayConfigured;
     private final boolean googlePlayRtdnConfigured;
+    private final boolean admobConfigured;
+    private final boolean adManagerConfigured;
 
     public IntegrationStatusController(
             @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String visitorKey,
@@ -24,7 +26,14 @@ public class IntegrationStatusController {
             @Value("${GOOGLE_PLAY_PACKAGE_NAME:}") String googlePlayPackageName,
             @Value("${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64:}") String googlePlayServiceAccount,
             @Value("${GOOGLE_PLAY_PUBSUB_AUDIENCE:}") String googlePlayPubSubAudience,
-            @Value("${GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL:}") String googlePlayPubSubEmail) {
+            @Value("${GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL:}") String googlePlayPubSubEmail,
+            @Value("${GOOGLE_ADMOB_PUBLISHER_ID:}") String admobPublisherId,
+            @Value("${GOOGLE_ADMOB_OAUTH_CLIENT_ID:}") String admobClientId,
+            @Value("${GOOGLE_ADMOB_OAUTH_CLIENT_SECRET:}") String admobClientSecret,
+            @Value("${GOOGLE_ADMOB_OAUTH_REFRESH_TOKEN:}") String admobRefreshToken,
+            @Value("${GOOGLE_AD_MANAGER_NETWORK_CODE:}") String adManagerNetworkCode,
+            @Value("${GOOGLE_AD_MANAGER_REPORT_ID:}") String adManagerReportId,
+            @Value("${GOOGLE_AD_MANAGER_SERVICE_ACCOUNT_JSON_BASE64:}") String adManagerServiceAccount) {
         this.visitorIngestionConfigured = visitorKey != null && visitorKey.length() >= 32;
         this.revenueIngestionConfigured = revenueKey != null && revenueKey.length() >= 32;
         this.razorpayWebhookConfigured = razorpayWebhookSecret != null && !razorpayWebhookSecret.isBlank();
@@ -34,9 +43,13 @@ public class IntegrationStatusController {
         this.googlePlayRtdnConfigured = this.googlePlayConfigured
                 && googlePlayPubSubAudience != null && !googlePlayPubSubAudience.isBlank()
                 && googlePlayPubSubEmail != null && !googlePlayPubSubEmail.isBlank();
+        this.admobConfigured = present(admobPublisherId) && present(admobClientId)
+                && present(admobClientSecret) && present(admobRefreshToken);
+        this.adManagerConfigured = present(adManagerNetworkCode) && present(adManagerReportId)
+                && present(adManagerServiceAccount);
     }
 
-    @GetMapping("/api/integrations/status")
+    private boolean present(String value) { return value != null && !value.isBlank(); }\n\n    @GetMapping("/api/integrations/status")
     public Map<String, Object> status() {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("visitor_ingestion_configured", visitorIngestionConfigured);
@@ -49,6 +62,10 @@ public class IntegrationStatusController {
         result.put("google_play_purchase_verification_ready", googlePlayConfigured && revenueIngestionConfigured);
         result.put("google_play_rtdn_configured", googlePlayRtdnConfigured);
         result.put("google_play_lifecycle_api_ready", googlePlayConfigured && revenueIngestionConfigured);
+        result.put("admob_oauth_configured", admobConfigured);
+        result.put("admob_reporting_ready", admobConfigured && revenueIngestionConfigured);
+        result.put("google_ad_manager_credentials_configured", adManagerConfigured);
+        result.put("google_ad_manager_reporting_ready", adManagerConfigured && revenueIngestionConfigured);
         result.put("provider_native_auth_configured", false);
         result.put("note", "Readiness means required server credentials are configured; it does not prove a real provider event has been received.");
         return result;
