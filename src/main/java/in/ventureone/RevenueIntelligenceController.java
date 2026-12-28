@@ -91,7 +91,11 @@ public class RevenueIntelligenceController {
             """, from, until, appKey, appKey);
 
         Integer missingTimestampEvents = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM venture_revenue_events WHERE occurred_at IS NULL", Integer.class);
+                """
+                SELECT COUNT(*) FROM venture_revenue_events
+                WHERE occurred_at IS NULL
+                  AND (? = '' OR regexp_replace(regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g'), '(^-|-$)', '', 'g') = ?)
+                """, Integer.class, appKey, appKey);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("start_date", start.toString());
