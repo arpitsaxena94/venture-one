@@ -69,10 +69,10 @@ public class RevenueIntelligenceController {
         List<Map<String, Object>> daily = jdbc.queryForList("""
             SELECT TO_CHAR(DATE(occurred_at), 'YYYY-MM-DD') AS day,
                    currency, revenue_stream,
-                   COALESCE(SUM(CASE
-                     WHEN status = 'refunded' THEN -COALESCE(amount_minor, 0)
-                     WHEN status IN ('captured','succeeded','purchased','earned') THEN COALESCE(amount_minor, 0)
-                     ELSE 0 END), 0) AS net_amount_minor,
+                   SUM(CASE
+                     WHEN status = 'refunded' THEN -amount_minor
+                     WHEN status IN ('captured','succeeded','purchased','earned') THEN amount_minor
+                     ELSE 0 END) AS net_amount_minor,
                    COUNT(*) AS event_count
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
