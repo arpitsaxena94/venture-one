@@ -47,6 +47,7 @@ public class IntegrationStatusController {
         result.put("stripe_webhook_ready", stripeWebhookConfigured);
         result.put("google_play_service_account_configured", googlePlayConfigured);
         result.put("google_play_purchase_verification_ready", googlePlayConfigured && revenueIngestionConfigured);
+        result.put("google_play_rtdn_configured", googlePlayRtdnConfigured);
         result.put("provider_native_auth_configured", false);
         result.put("note", "Readiness means required server credentials are configured; it does not prove a real provider event has been received.");
         return result;
