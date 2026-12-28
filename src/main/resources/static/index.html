@@ -205,7 +205,8 @@ async function loadRevenueIntelligence(){
   status.className='notice';
  }catch(error){status.textContent='Revenue dashboard unavailable: '+error.message;status.className='notice negative'}
 }
-\nasync function loadRevenueSummary(){
+
+async function loadRevenueSummary(){
  const target=$('revenueEvents');
  if(!target)return;
  target.innerHTML='<div class="empty">Loading verified app payments…</div>';
