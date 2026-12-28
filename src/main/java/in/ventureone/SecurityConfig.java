@@ -3,6 +3,7 @@ package in.ventureone;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -35,10 +36,10 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/health").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/webhooks/razorpay").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/integrations/revenue/events").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/integrations/analytics/visitors").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/integrations/projecthub/sync").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/webhooks/razorpay", "/api/webhooks/stripe").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/integrations/revenue/events").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/integrations/analytics/visitors").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/integrations/projecthub/sync").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             .httpBasic(basic -> basic.authenticationEntryPoint(
