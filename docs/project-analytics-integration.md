@@ -91,3 +91,13 @@ It returns 7/30-day unique visitors, 30-day pageviews, a daily 14-day trend, the
 - Only verified provider events count as revenue.
 - Missing integrations are reported as unavailable; no metrics are fabricated.
 - Follow applicable consent, privacy, retention, and advertising-network requirements.
+
+## Integration readiness status
+
+The authenticated administrator UI reads:
+
+```
+GET /api/integrations/status
+```
+
+The response reports only whether the two shared server-side ingestion secrets are configured (minimum 32 characters). It never returns secret values. This is an ingestion-gateway readiness check, not a successful login to AdMob, Google Ad Manager, Unity Ads, AppLovin, Razorpay, Stripe, or Google Play. A provider is shown as having events only after records for that provider exist in the selected project's revenue feed. Native provider OAuth/API authentication, webhook-signature verification, and scheduled ad-network report imports are separate integration work and must not be represented as connected until implemented and tested.
