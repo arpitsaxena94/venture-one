@@ -57,6 +57,7 @@ class ProjectAnalyticsControllerTest {
         metrics.put("last_visit", null);
         when(jdbc.queryForMap(anyString(), eq("sample-app"))).thenReturn(metrics);
         when(jdbc.queryForList(anyString(), eq("sample-app"))).thenReturn(java.util.List.of());
+        when(jdbc.queryForList(anyString(), eq("sample-app"), eq("sample-app"))).thenReturn(java.util.List.of());
 
         ProjectAnalyticsController controller = new ProjectAnalyticsController(jdbc, "");
         controller.projectAnalytics("sample-app");
@@ -65,6 +66,10 @@ class ProjectAnalyticsControllerTest {
         verify(jdbc, times(3)).queryForList(sql.capture(), eq("sample-app"));
         assertTrue(sql.getAllValues().stream()
                 .anyMatch(query -> query.contains("generate_series") && query.contains("LEFT JOIN")));
+        org.mockito.ArgumentCaptor<String> revenueSql = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).queryForList(revenueSql.capture(), eq("sample-app"), eq("sample-app"));
+        assertTrue(revenueSql.getValue().contains("CROSS JOIN streams"));
+        assertTrue(revenueSql.getValue().contains("generate_series"));
     }
 
     @Test
