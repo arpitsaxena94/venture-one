@@ -28,7 +28,35 @@ class RevenueIntelligenceControllerTest {
         assertEquals(false, ((Map<?, ?>) result.get("provider_readiness")).get("admob_reporting_ready"));
         assertTrue(result.containsKey("provider_breakdown"));
         assertTrue(result.containsKey("daily_trend"));
+        assertEquals("all apps", result.get("source_app_filter"));
         verify(jdbc, times(3)).queryForList(anyString(), any(Object[].class));
+    }
+
+    @Test void filtersAllRevenueQueriesToSelectedAppWorkspace() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        IntegrationStatusController readiness = mock(IntegrationStatusController.class);
+        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
+        when(jdbc.queryForObject(anyString(), eq(Integer.class))).thenReturn(0);
+        when(readiness.status()).thenReturn(Map.of());
+
+        var controller = new RevenueIntelligenceController(jdbc, readiness);
+        var result = controller.overview(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-28"), "shiva-dham");
+
+        assertEquals("shiva-dham", result.get("source_app_filter"));
+        var queries = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc, times(3)).queryForList(queries.capture(), any(Object[].class));
+        assertTrue(queries.getAllValues().stream().allMatch(sql -> sql.contains("regexp_replace(lower(source_app)")));
+    }
+
+    @Test void rejectsInvalidAppKeyBeforeQueryingDatabase() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        IntegrationStatusController readiness = mock(IntegrationStatusController.class);
+        var controller = new RevenueIntelligenceController(jdbc, readiness);
+
+        assertThrows(IllegalArgumentException.class, () -> controller.overview(
+                LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-28"), "bad app key"));
+        verifyNoInteractions(jdbc);
+        verifyNoInteractions(readiness);
     }
 
     @Test void rejectsInvalidDateRangeBeforeQueryingDatabase() {
