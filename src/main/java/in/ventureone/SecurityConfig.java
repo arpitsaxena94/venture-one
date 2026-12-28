@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/integrations/analytics/visitors").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/integrations/projecthub/sync").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/integrations/google-play/**", "/api/webhooks/google-play/rtdn").permitAll()
+                .requestMatchers("/api/integrations/admob/**", "/api/integrations/google-ad-manager/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             .httpBasic(basic -> basic.authenticationEntryPoint((request, response, exception) -> response.sendError(401)))
