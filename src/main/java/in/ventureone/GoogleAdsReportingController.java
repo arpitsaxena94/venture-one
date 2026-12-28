@@ -25,8 +25,8 @@ public class GoogleAdsReportingController {
     @GetMapping("/admob/report")
     public ResponseEntity<?> admobReport(
             @RequestHeader(value = "X-Venture-Ingest-Key", required = false) String supplied,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) throws Exception {
+            @RequestParam("startDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam("endDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) throws Exception {
         if (!authorized(supplied)) return unauthorized();
         if (!reports.admobConfigured()) return ResponseEntity.status(503)
                 .body(Map.of("error", "AdMob OAuth credentials and publisher ID are not configured"));
