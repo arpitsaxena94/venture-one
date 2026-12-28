@@ -64,6 +64,61 @@ public class GooglePlayPurchaseVerifier {
         return get(url);
     }
 
+    public void acknowledgeProduct(String requestedPackage, String productId, String purchaseToken) throws Exception {
+        requireConfigured(requestedPackage);
+        String url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
+                + UriUtils.encodePathSegment(packageName, StandardCharsets.UTF_8)
+                + "/purchases/products/" + UriUtils.encodePathSegment(productId, StandardCharsets.UTF_8)
+                + "/tokens/" + UriUtils.encodePathSegment(purchaseToken, StandardCharsets.UTF_8)
+                + ":acknowledge";
+        post(url, Map.of());
+    }
+
+    public void acknowledgeSubscription(String requestedPackage, String subscriptionId, String purchaseToken) throws Exception {
+        requireConfigured(requestedPackage);
+        String url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
+                + UriUtils.encodePathSegment(packageName, StandardCharsets.UTF_8)
+                + "/purchases/subscriptions/" + UriUtils.encodePathSegment(subscriptionId, StandardCharsets.UTF_8)
+                + "/tokens/" + UriUtils.encodePathSegment(purchaseToken, StandardCharsets.UTF_8)
+                + ":acknowledge";
+        post(url, Map.of());
+    }
+
+    public JsonNode listVoidedPurchases(String requestedPackage, long startTimeMillis, long endTimeMillis,
+            Integer productType, String pageToken, int maxResults) throws Exception {
+        requireConfigured(requestedPackage);
+        if (startTimeMillis <= 0 || endTimeMillis < startTimeMillis || maxResults < 1 || maxResults > 1000) {
+            throw new IllegalArgumentException("Invalid voided-purchase query range or page size");
+        }
+        StringBuilder url = new StringBuilder("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/")
+                .append(UriUtils.encodePathSegment(packageName, StandardCharsets.UTF_8))
+                .append("/purchases/voidedpurchases?startTime=").append(startTimeMillis)
+                .append("&endTime=").append(endTimeMillis).append("&maxResults=").append(maxResults);
+        if (productType != null) url.append("&type=").append(productType);
+        if (pageToken != null && !pageToken.isBlank()) {
+            url.append("&token=").append(UriUtils.encodeQueryParam(pageToken, StandardCharsets.UTF_8));
+        }
+        return get(url.toString());
+    }
+
+    private void post(String url, Map<String, Object> body) throws Exception {
+        credentials.refreshIfExpired();
+        String accessToken = credentials.getAccessToken() == null
+                ? credentials.refreshAccessToken().getTokenValue()
+                : credentials.getAccessToken().getTokenValue();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(accessToken);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        try {
+            http.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == 404 || ex.getStatusCode().value() == 400) {
+                throw new IllegalArgumentException("Google Play rejected the acknowledgement request");
+            }
+            throw new IllegalStateException("Google Play acknowledgement service returned HTTP " + ex.getStatusCode().value());
+        }
+    }
+
     private void requireConfigured(String requestedPackage) {
         if (!isConfigured()) throw new IllegalStateException("Google Play verification is not configured");
         if (!packageName.equals(requestedPackage)) throw new IllegalArgumentException("Package name does not match configured Google Play app");
