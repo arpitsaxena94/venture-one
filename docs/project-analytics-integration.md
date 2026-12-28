@@ -2,6 +2,21 @@
 
 Venture One maintains separate analytics workspaces for each project. Send events only from trusted server-side integrations; never expose ingestion or provider secrets in browser or mobile clients.
 
+## Google Play Real-time Developer Notifications (RTDN)
+
+Pub/Sub push endpoint: `POST /api/webhooks/google-play/rtdn`.
+
+The receiver validates the Google-signed OIDC bearer token using the configured exact audience and issuer, and checks the configured Pub/Sub push service-account email plus its verified-email claim. It validates the app package, decodes the Pub/Sub message, and then re-queries the Google Play Developer API using the purchase token. RTDN is treated as a state-change hint, never as proof of payment. The notification ledger is stored separately in `venture_google_play_notifications`; only a SHA-256 purchase-token digest is retained, never the raw token. Pub/Sub message IDs are idempotent.
+
+Required server configuration (not added automatically):
+- `GOOGLE_PLAY_PUBSUB_AUDIENCE`: exact audience configured on the Pub/Sub push subscription.
+- `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL`: email of the service account configured for authenticated Pub/Sub push.
+- Existing `GOOGLE_PLAY_PACKAGE_NAME` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64` for Developer API verification.
+
+Configure an authenticated Pub/Sub push subscription whose audience matches `GOOGLE_PLAY_PUBSUB_AUDIENCE` and whose push-auth service account matches `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL`. Grant that service account permission to invoke the endpoint as required by your Pub/Sub setup. Enable RTDN in Play Console and publish to the topic attached to that subscription.
+
+The endpoint records the latest verified state and notification type, not revenue amounts or user entitlements. Subscription state changes must still be applied by the app backend to its own entitlement system. Voided-purchase reconciliation and trusted financial-report imports remain separate work.
+
 ## Google Play purchase verification
 
 Endpoint: `POST /api/integrations/google-play/verify`. This server-to-server endpoint is protected by `X-Venture-Ingest-Key` and verifies the purchase token directly with the Google Play Developer API before recording a premium purchase event.
@@ -36,4 +51,4 @@ The purchase token is never stored; only its SHA-256 digest is stored for idempo
 - `POST /api/integrations/analytics/visitors` uses `X-Venture-Analytics-Key` for consented, anonymized visitor hashes.
 - `GET /api/integrations/status` reports whether required server credentials are configured, never exposing secret values.
 
-Google Play Real-time Developer Notifications, refund/voided-purchase reconciliation, acknowledgement automation, and trusted financial-report imports remain separate work. AdMob, Google Ad Manager, Unity Ads, and AppLovin still need provider-specific API/report adapters. No metrics are fabricated.
+AdMob, Google Ad Manager, Unity Ads, and AppLovin still need provider-specific API/report adapters. No metrics are fabricated.
