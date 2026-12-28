@@ -31,7 +31,7 @@ public class IntegrationStatusController {
         this.stripeWebhookConfigured = stripeWebhookSecret != null && !stripeWebhookSecret.isBlank();
         this.googlePlayConfigured = googlePlayPackageName != null && !googlePlayPackageName.isBlank()
                 && googlePlayServiceAccount != null && !googlePlayServiceAccount.isBlank();
-        this.googlePlayRtdnConfigured = this.googlePlayConfigured && revenueKey != null && revenueKey.length() >= 32
+        this.googlePlayRtdnConfigured = this.googlePlayConfigured
                 && googlePlayPubSubAudience != null && !googlePlayPubSubAudience.isBlank()
                 && googlePlayPubSubEmail != null && !googlePlayPubSubEmail.isBlank();
     }
