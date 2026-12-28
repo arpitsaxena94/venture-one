@@ -6,14 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IntegrationStatusControllerTest {
     @Test void reportsMissingCredentialsWithoutExposingSecrets() {
-        var status = new IntegrationStatusController("", "", "", "", "", "", "", "").status();
+        var status = new IntegrationStatusController("", "", "", "", "", "", "", "", "", "", "", "", "", "", "").status();
         assertFalse((Boolean) status.get("google_play_service_account_configured"));
         assertFalse((Boolean) status.get("google_play_purchase_verification_ready"));
         assertFalse(status.containsKey("google_play_service_account"));
     }
     @Test void reportsGooglePlayReadyWhenPackageAndServiceAccountAndIngestKeyExist() {
         var status = new IntegrationStatusController("v".repeat(32), "r".repeat(40),
-                "", "", "com.example.app", "base64-service-account", "", "").status();
+                "", "", "com.example.app", "base64-service-account", "", "", "", "", "", "", "", "").status();
         assertTrue((Boolean) status.get("google_play_service_account_configured"));
         assertTrue((Boolean) status.get("google_play_purchase_verification_ready"));
     }
