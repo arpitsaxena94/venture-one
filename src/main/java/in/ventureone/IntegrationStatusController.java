@@ -13,16 +13,21 @@ public class IntegrationStatusController {
     private final boolean revenueIngestionConfigured;
     private final boolean razorpayWebhookConfigured;
     private final boolean stripeWebhookConfigured;
+    private final boolean googlePlayConfigured;
 
     public IntegrationStatusController(
             @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String visitorKey,
             @Value("${VENTURE_INGEST_API_KEY:}") String revenueKey,
             @Value("${RAZORPAY_WEBHOOK_SECRET:}") String razorpayWebhookSecret,
-            @Value("${STRIPE_WEBHOOK_SECRET:}") String stripeWebhookSecret) {
+            @Value("${STRIPE_WEBHOOK_SECRET:}") String stripeWebhookSecret,
+            @Value("${GOOGLE_PLAY_PACKAGE_NAME:}") String googlePlayPackageName,
+            @Value("${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64:}") String googlePlayServiceAccount) {
         this.visitorIngestionConfigured = visitorKey != null && visitorKey.length() >= 32;
         this.revenueIngestionConfigured = revenueKey != null && revenueKey.length() >= 32;
         this.razorpayWebhookConfigured = razorpayWebhookSecret != null && !razorpayWebhookSecret.isBlank();
         this.stripeWebhookConfigured = stripeWebhookSecret != null && !stripeWebhookSecret.isBlank();
+        this.googlePlayConfigured = googlePlayPackageName != null && !googlePlayPackageName.isBlank()
+                && googlePlayServiceAccount != null && !googlePlayServiceAccount.isBlank();
     }
 
     @GetMapping("/api/integrations/status")
@@ -34,8 +39,10 @@ public class IntegrationStatusController {
         result.put("razorpay_webhook_ready", razorpayWebhookConfigured && revenueIngestionConfigured);
         result.put("stripe_webhook_secret_configured", stripeWebhookConfigured);
         result.put("stripe_webhook_ready", stripeWebhookConfigured);
+        result.put("google_play_service_account_configured", googlePlayConfigured);
+        result.put("google_play_purchase_verification_ready", googlePlayConfigured && revenueIngestionConfigured);
         result.put("provider_native_auth_configured", false);
-        result.put("note", "Webhook readiness means a signing secret is configured; it does not prove a provider event has been delivered.");
+        result.put("note", "Readiness means required server credentials are configured; it does not prove a real provider event has been received.");
         return result;
     }
 }
