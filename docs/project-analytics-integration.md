@@ -2,38 +2,38 @@
 
 Venture One maintains separate analytics workspaces for each project. Send events only from trusted server-side integrations; never expose ingestion or provider secrets in browser or mobile clients.
 
-## Stripe signed webhooks
+## Google Play purchase verification
 
-Endpoint: `POST /api/webhooks/stripe`
+Endpoint: `POST /api/integrations/google-play/verify`. This server-to-server endpoint is protected by `X-Venture-Ingest-Key` and verifies the purchase token directly with the Google Play Developer API before recording a premium purchase event.
 
-Configure a Stripe webhook destination to this endpoint and subscribe to:
-- `payment_intent.succeeded`
-- `invoice.paid`
-- `refund.updated` (only refunds with status `succeeded` are recorded)
+```json
+{
+  "source_app": "Star Hunter",
+  "package_name": "com.example.starhunter",
+  "product_id": "premium_monthly",
+  "purchase_type": "subscription",
+  "purchase_token": "<purchase token from Google Play Billing>"
+}
+```
 
-Set `STRIPE_WEBHOOK_SECRET` in Venture One to the endpoint signing secret shown by Stripe (the `whsec_...` value). The receiver validates the `Stripe-Signature` header using HMAC-SHA256 over the exact raw body and enforces a five-minute timestamp tolerance before parsing or writing. It accepts successful payment intents, paid invoices, and successful refund updates; unsupported events are acknowledged as ignored. Duplicate Stripe event IDs are idempotently ignored.
+Use `purchase_type=product` for a one-time in-app product or `purchase_type=subscription` for a subscription. The configured app package must match exactly. One-time purchases are accepted only when Google reports `purchaseState=0`; subscriptions are accepted only while active or in grace period, with the requested product present and its line item not expired. Pending, canceled, expired, and inactive purchases do not create revenue events.
 
-Each supported Stripe object must include metadata `source_app` (or `project_key`), optionally `product_id`, and `revenue_stream` (ads, premium, or other). Add metadata when creating PaymentIntents or subscription objects so it is carried into the relevant event. Invoice subscription metadata is also read from `subscription_details.metadata`. Stripe amounts are stored in the currency's minor unit. A successful refund is stored as a separate negative-effect event with status `refunded` in analytics aggregation.
+Server configuration (not added automatically):
+- `GOOGLE_PLAY_PACKAGE_NAME`: exact Android application package name.
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64`: base64-encoded Google Cloud service-account JSON. Grant this service account access to the app in Play Console and enable the Google Play Android Developer API.
+- Existing `VENTURE_INGEST_API_KEY`: server-to-server request authentication.
 
-The secret is not added to Render by this code change. Add the endpoint signing secret to the production service only when you are ready to configure Stripe's webhook destination.
+The purchase token is never stored; only its SHA-256 digest is stored for idempotency. No amount or currency is inferred from the client or purchase token: the verification event stores a null amount and `XXX` (no-currency marker) until a trusted financial report is imported. This prevents purchase counts being misrepresented as revenue. The app backend must still grant the user entitlement and acknowledge the purchase with Google within the required timeframe; this endpoint verifies and records but does not acknowledge or manage user entitlements.
 
-## Razorpay signed webhooks
+## Stripe and Razorpay
 
-Endpoint: `POST /api/webhooks/razorpay`
+- Stripe: `POST /api/webhooks/stripe`, signed with `STRIPE_WEBHOOK_SECRET`; supports successful PaymentIntents, paid invoices, and successful refund updates.
+- Razorpay: `POST /api/webhooks/razorpay`, signed with `RAZORPAY_WEBHOOK_SECRET`; supports captured payments and processed refunds.
 
-Configure `RAZORPAY_WEBHOOK_SECRET` with the webhook secret from the Razorpay Dashboard. The receiver verifies the exact raw request body and currently accepts `payment.captured` and `refund.processed`. Include `notes.source_app` (or `notes.project_key`), optional `notes.product_id`, and `notes.revenue_stream`. Events are deduplicated by provider and event ID.
+## Shared ingestion and readiness
 
-## Shared revenue ingestion
+- `POST /api/integrations/revenue/events` uses `X-Venture-Ingest-Key` for verified server-side revenue reports.
+- `POST /api/integrations/analytics/visitors` uses `X-Venture-Analytics-Key` for consented, anonymized visitor hashes.
+- `GET /api/integrations/status` reports whether required server credentials are configured, never exposing secret values.
 
-The authenticated shared ingestion endpoint is `POST /api/integrations/revenue/events`, using `X-Venture-Ingest-Key`. It remains available for verified server-side reports from other supported providers. Never send unverified client-side amounts.
-
-## Visitor analytics
-
-The visitor endpoint is `POST /api/integrations/analytics/visitors`, using `X-Venture-Analytics-Key`. Send only consented, anonymized visitor hashes; never send names, email addresses, phone numbers, raw IPs, advertising IDs, or full referrer URLs.
-
-## Read analytics and readiness
-
-- `GET /api/analytics/projects/{projectKey}` returns the project's visitor trend and ingested revenue.
-- `GET /api/integrations/status` reports whether shared ingestion keys and webhook signing secrets are configured. It never exposes secret values and does not claim that a real provider event has been received.
-
-Only Razorpay and Stripe have native signed webhook receivers in this increment. AdMob, Google Ad Manager, Unity Ads, AppLovin, and Google Play still require their provider-specific API/report or notification adapters. No metrics are fabricated; missing feeds remain unavailable.
+Google Play Real-time Developer Notifications, refund/voided-purchase reconciliation, acknowledgement automation, and trusted financial-report imports remain separate work. AdMob, Google Ad Manager, Unity Ads, and AppLovin still need provider-specific API/report adapters. No metrics are fabricated.
