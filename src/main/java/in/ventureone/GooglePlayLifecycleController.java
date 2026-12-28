@@ -117,7 +117,7 @@ public class GooglePlayLifecycleController {
             int inserted = jdbc.update("""
                 INSERT INTO venture_google_play_voided_purchases
                   (record_id, package_name, product_id, order_id, purchase_token_sha256,
-                   product_type, refund_type, voided_at, first_seen_at)
+                   product_type, voided_reason, voided_at, first_seen_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT (record_id) DO NOTHING
                 """, recordId, packageName, blankToNull(productId), blankToNull(orderId), tokenHash,
