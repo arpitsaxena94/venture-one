@@ -39,14 +39,14 @@ public class RevenueIntelligenceController {
                    COUNT(*) AS event_count,
                    COUNT(*) FILTER (WHERE status IN ('captured','succeeded','purchased','earned')) AS paid_events,
                    COUNT(*) FILTER (WHERE status = 'refunded') AS refund_events,
-                   COALESCE(SUM(CASE
-                     WHEN status = 'refunded' THEN -COALESCE(amount_minor, 0)
-                     WHEN status IN ('captured','succeeded','purchased','earned') THEN COALESCE(amount_minor, 0)
-                     ELSE 0 END), 0) AS net_amount_minor,
-                   COALESCE(SUM(CASE
-                     WHEN status IN ('captured','succeeded','purchased','earned') THEN COALESCE(amount_minor, 0)
-                     ELSE 0 END), 0) AS gross_amount_minor,
-                   COALESCE(SUM(CASE WHEN status = 'refunded' THEN COALESCE(amount_minor, 0) ELSE 0 END), 0) AS refunded_amount_minor
+                   SUM(CASE
+                     WHEN status = 'refunded' THEN -amount_minor
+                     WHEN status IN ('captured','succeeded','purchased','earned') THEN amount_minor
+                     ELSE 0 END) AS net_amount_minor,
+                   SUM(CASE
+                     WHEN status IN ('captured','succeeded','purchased','earned') THEN amount_minor
+                     ELSE 0 END) AS gross_amount_minor,
+                   SUM(CASE WHEN status = 'refunded' THEN amount_minor ELSE 0 END) AS refunded_amount_minor
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
             GROUP BY source_app, provider, revenue_stream, currency
@@ -57,10 +57,10 @@ public class RevenueIntelligenceController {
             SELECT currency, revenue_stream,
                    COUNT(*) FILTER (WHERE status IN ('captured','succeeded','purchased','earned')) AS paid_events,
                    COUNT(*) FILTER (WHERE status = 'refunded') AS refund_events,
-                   COALESCE(SUM(CASE
-                     WHEN status = 'refunded' THEN -COALESCE(amount_minor, 0)
-                     WHEN status IN ('captured','succeeded','purchased','earned') THEN COALESCE(amount_minor, 0)
-                     ELSE 0 END), 0) AS net_amount_minor
+                   SUM(CASE
+                     WHEN status = 'refunded' THEN -amount_minor
+                     WHEN status IN ('captured','succeeded','purchased','earned') THEN amount_minor
+                     ELSE 0 END) AS net_amount_minor
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
             GROUP BY currency, revenue_stream ORDER BY currency, revenue_stream
