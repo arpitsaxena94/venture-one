@@ -62,7 +62,7 @@ class ProjectAnalyticsControllerTest {
         controller.projectAnalytics("sample-app");
 
         org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(jdbc, times(3)).queryForList(sql.capture(), eq("sample-app"));
+        verify(jdbc, times(4)).queryForList(sql.capture(), eq("sample-app"));
         assertTrue(sql.getAllValues().stream()
                 .anyMatch(query -> query.contains("generate_series") && query.contains("LEFT JOIN")));
     }
