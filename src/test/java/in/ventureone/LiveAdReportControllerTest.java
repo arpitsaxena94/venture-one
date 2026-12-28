@@ -62,7 +62,7 @@ class LiveAdReportControllerTest {
         MobileAdsReportingService mobile = mock(MobileAdsReportingService.class);
         when(google.adManagerConfigured()).thenReturn(true);
         when(google.runAdManagerReport()).thenReturn(new ObjectMapper().readTree(
-                "{\\"provider\\":\\"GOOGLE_AD_MANAGER\\",\\"operation\\":\\"networks/123/operations/reports/runs/run_1\\",\\"status\\":\\"RUNNING\\"}"));
+                "{\"provider\":\"GOOGLE_AD_MANAGER\",\"operation\":\"networks/123/operations/reports/runs/run_1\",\"status\":\"RUNNING\"}"));
         var result = new LiveAdReportController(google, mobile).runGoogleAdManagerReport();
         assertEquals("RUNNING", result.get("status"));
         assertEquals(true, result.get("estimated"));
@@ -75,7 +75,7 @@ class LiveAdReportControllerTest {
         MobileAdsReportingService mobile = mock(MobileAdsReportingService.class);
         when(google.adManagerConfigured()).thenReturn(true);
         when(google.getAdManagerReportRun("run_1", null)).thenReturn(new ObjectMapper().readTree(
-                "{\\"provider\\":\\"GOOGLE_AD_MANAGER\\",\\"status\\":\\"COMPLETED\\",\\"done\\":true,\\"report_rows\\":[{}]}"));
+                "{\"provider\":\"GOOGLE_AD_MANAGER\",\"status\":\"COMPLETED\",\"done\":true,\"report_rows\":[{}]}"));
         var result = new LiveAdReportController(google, mobile).getGoogleAdManagerReport("run_1", null);
         assertEquals("COMPLETED", result.get("status"));
         assertEquals(false, result.get("ledger_imported"));
