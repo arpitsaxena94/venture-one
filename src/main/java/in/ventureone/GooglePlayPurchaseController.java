@@ -77,15 +77,18 @@ public class GooglePlayPurchaseController {
             valid = "SUBSCRIPTION_STATE_ACTIVE".equals(state) || "SUBSCRIPTION_STATE_IN_GRACE_PERIOD".equals(state);
             status = valid ? "purchased" : "pending";
             JsonNode items = verified.path("lineItems");
-            if (items.isArray() && !items.isEmpty()) {
-                JsonNode first = items.get(0);
-                String apiProduct = text(first.path("productId"));
-                if (!apiProduct.isBlank()) verifiedProduct = apiProduct;
-                String expiry = text(first.path("expiryTime"));
-                if (!expiry.isBlank()) {
-                    Instant expiryAt = Instant.parse(expiry);
-                    if (!expiryAt.isAfter(Instant.now())) valid = false;
+            boolean requestedProductFound = false;
+            if (items.isArray()) {
+                for (JsonNode item : items) {
+                    if (!productId.equals(text(item.path("productId")))) continue;
+                    requestedProductFound = true;
+                    verifiedProduct = productId;
+                    String expiry = text(item.path("expiryTime"));
+                    if (!expiry.isBlank() && !Instant.parse(expiry).isAfter(Instant.now())) valid = false;
                 }
+            }
+            if (!requestedProductFound) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Requested product is not present in the verified subscription"));
             }
             orderId = text(verified.path("latestOrderId"));
         }
@@ -109,14 +112,14 @@ public class GooglePlayPurchaseController {
         stored.put("status", status);
         stored.put("revenue_stream", "premium");
         stored.put("amount_minor", null);
-        stored.put("currency", null);
+        stored.put("currency", "XXX");
         stored.put("occurred_at", occurredAt.toString());
 
         int inserted = jdbc.update("""
             INSERT INTO venture_revenue_events
               (source_app, provider, provider_event_id, event_type, order_id, payment_id,
                product_id, amount_minor, currency, status, occurred_at, payload, revenue_stream)
-            VALUES (?, 'GOOGLE_PLAY', ?, 'purchase_verified', ?, ?, ?, NULL, NULL, 'purchased', ?, CAST(? AS jsonb), 'premium')
+            VALUES (?, 'GOOGLE_PLAY', ?, 'purchase_verified', ?, ?, ?, NULL, 'XXX', 'purchased', ?, CAST(? AS jsonb), 'premium')
             ON CONFLICT (provider, provider_event_id) DO NOTHING
             """,
             sourceApp, eventId, blankToNull(orderId), tokenHash, verifiedProduct,
