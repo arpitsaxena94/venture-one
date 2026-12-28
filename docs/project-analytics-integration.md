@@ -70,6 +70,31 @@ Server configuration (not added automatically):
 
 The purchase token is never stored; only its SHA-256 digest is stored for idempotency. No amount or currency is inferred from the client or purchase token: the verification event stores a null amount and `XXX` (no-currency marker) until a trusted financial report is imported. This prevents purchase counts being misrepresented as revenue. The app backend must still grant the user entitlement and acknowledge the purchase with Google within the required timeframe; this endpoint verifies and records but does not acknowledge or manage user entitlements.
 
+## Unity Ads Monetization Stats reporting
+
+Endpoint: `GET /api/integrations/unity-ads/report?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`.
+
+The adapter requests daily JSON statistics grouped by game, platform, placement, and country. It returns Unity's `revenue_sum`, ad requests, available inventory, starts, and views. Date boundaries are UTC. Unity's API can redirect to a signed report URL; the HTTP client follows the provider response. The endpoint is read-only and does not write revenue ledger events. Currency is not assumed where the provider response does not declare it.
+
+Required server configuration (not added automatically):
+- `UNITY_ADS_ORGANIZATION_ID`: Unity Organization core ID.
+- `UNITY_ADS_STATS_API_KEY`: key from Unity Monetization dashboard API management.
+- Existing `VENTURE_INGEST_API_KEY` for the reporting endpoint.
+
+Unity authenticates the Stats API with `Authorization: Token <key>`. The organization ID is tied to the Unity Organization and can change when a project is transferred. Mediation partners should confirm the Unity API key setup with their mediation provider if they need accurate network-level reporting.
+
+## AppLovin MAX revenue reporting
+
+Endpoint: `GET /api/integrations/applovin-max/report?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`.
+
+The adapter requests JSON from the MAX Revenue Reporting API, including day, application, package, platform, network, impressions, estimated revenue, and eCPM. AppLovin reports estimated revenue and eCPM in USD; all times are UTC. The provider limits requests to a 45-day date window, and the latest 1–2 hours can be incomplete. This endpoint is read-only and does not import rows into the financial ledger.
+
+Required server configuration (not added automatically):
+- `APPLOVIN_MAX_REPORT_KEY`: Report Key from AppLovin MAX dashboard Account > General > Keys.
+- Existing `VENTURE_INGEST_API_KEY` for the reporting endpoint.
+
+Both endpoints are server-to-server and require `X-Venture-Ingest-Key`. Provider keys are never returned by the status endpoint or report responses. Neither integration invents revenue or writes to the revenue ledger; reconciliation and source-app mapping remain separate until the provider account/application mapping is explicitly configured.
+
 ## Stripe and Razorpay
 
 - Stripe: `POST /api/webhooks/stripe`, signed with `STRIPE_WEBHOOK_SECRET`; supports successful PaymentIntents, paid invoices, and successful refund updates.
