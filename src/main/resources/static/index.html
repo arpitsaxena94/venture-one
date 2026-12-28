@@ -163,7 +163,8 @@ function go(page){
  $('pageTitle').textContent=names[page][0];
  $('pageSub').textContent=names[page][1];
  render();
- if(page==='finance')loadRevenueSummary();\n if(page==='revenue')loadRevenueIntelligence();
+ if(page==='finance')loadRevenueSummary();
+ if(page==='revenue')loadRevenueIntelligence();
  if(page==='analytics')loadProjectAnalytics();
 }
 
