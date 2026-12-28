@@ -17,6 +17,8 @@ public class IntegrationStatusController {
     private final boolean googlePlayRtdnConfigured;
     private final boolean admobConfigured;
     private final boolean adManagerConfigured;
+    private final boolean unityConfigured;
+    private final boolean applovinConfigured;
 
     public IntegrationStatusController(
             @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String visitorKey,
@@ -33,7 +35,10 @@ public class IntegrationStatusController {
             @Value("${GOOGLE_ADMOB_OAUTH_REFRESH_TOKEN:}") String admobRefreshToken,
             @Value("${GOOGLE_AD_MANAGER_NETWORK_CODE:}") String adManagerNetworkCode,
             @Value("${GOOGLE_AD_MANAGER_REPORT_ID:}") String adManagerReportId,
-            @Value("${GOOGLE_AD_MANAGER_SERVICE_ACCOUNT_JSON_BASE64:}") String adManagerServiceAccount) {
+            @Value("${GOOGLE_AD_MANAGER_SERVICE_ACCOUNT_JSON_BASE64:}") String adManagerServiceAccount,
+            @Value("${UNITY_ADS_ORGANIZATION_ID:}") String unityOrganizationId,
+            @Value("${UNITY_ADS_STATS_API_KEY:}") String unityApiKey,
+            @Value("${APPLOVIN_MAX_REPORT_KEY:}") String applovinReportKey) {
         this.visitorIngestionConfigured = visitorKey != null && visitorKey.length() >= 32;
         this.revenueIngestionConfigured = revenueKey != null && revenueKey.length() >= 32;
         this.razorpayWebhookConfigured = razorpayWebhookSecret != null && !razorpayWebhookSecret.isBlank();
@@ -47,6 +52,8 @@ public class IntegrationStatusController {
                 && present(admobClientSecret) && present(admobRefreshToken);
         this.adManagerConfigured = present(adManagerNetworkCode) && present(adManagerReportId)
                 && present(adManagerServiceAccount);
+        this.unityConfigured = present(unityOrganizationId) && present(unityApiKey);
+        this.applovinConfigured = present(applovinReportKey);
     }
 
     private boolean present(String value) { return value != null && !value.isBlank(); }
@@ -68,6 +75,14 @@ public class IntegrationStatusController {
         result.put("admob_reporting_ready", admobConfigured && revenueIngestionConfigured);
         result.put("google_ad_manager_credentials_configured", adManagerConfigured);
         result.put("google_ad_manager_reporting_ready", adManagerConfigured && revenueIngestionConfigured);
+        result.put("unity_ads_credentials_configured", unityConfigured);
+        result.put("unity_ads_reporting_ready", unityConfigured && revenueIngestionConfigured);
+        result.put("applovin_max_report_key_configured", applovinConfigured);
+        result.put("applovin_max_reporting_ready", applovinConfigured && revenueIngestionConfigured);
+        result.put("unity_ads_credentials_configured", unityConfigured);
+        result.put("unity_ads_reporting_ready", unityConfigured && revenueIngestionConfigured);
+        result.put("applovin_max_report_key_configured", applovinConfigured);
+        result.put("applovin_max_reporting_ready", applovinConfigured && revenueIngestionConfigured);
         result.put("provider_native_auth_configured", false);
         result.put("note", "Readiness means required server credentials are configured; it does not prove a real provider event has been received.");
         return result;
