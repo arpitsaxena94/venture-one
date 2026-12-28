@@ -117,6 +117,13 @@
   <div id="riLiveReports" class="grid"></div>
  </div>
  <div class="card" style="margin-top:14px">
+ <div class="card" style="margin-top:14px">
+  <h3 class="paneltitle">Google Ad Manager · Interactive report</h3>
+  <p class="muted">Run the saved report and poll its asynchronous result. Estimates stay outside verified payment totals.</p>
+  <div class="actions"><button class="btn" onclick="runGoogleAdManagerLiveReport()">Run Google Ad Manager report</button><button class="btn secondary" id="riGamPoll" onclick="pollGoogleAdManagerLiveReport()" disabled>Check report status</button></div>
+  <div id="riGamStatus" class="notice" style="margin-top:10px">Google Ad Manager report has not been started.</div>
+  <div id="riGamResult" style="margin-top:10px"></div>
+ </div>
   <h3 class="paneltitle">Provider connection & reconciliation status</h3>
   <p class="muted">Readiness means credentials are configured. Events received means records exist in the verified ledger. These are different checks.</p>
   <div class="tablewrap" id="riReadiness"></div>
@@ -212,6 +219,38 @@ async function loadLiveAdReports(){
   }).join('')||'<div class="empty">No provider report adapters are available.</div>';
   status.textContent='Live report request completed for '+data.start_date+' to '+data.end_date+'. Reports are estimates only; ledger_imported=false.';
  }catch(error){status.textContent='Could not fetch live ad reports: '+error.message;target.innerHTML='<div class="empty">Provider report request failed.</div>'}
+}
+
+
+let googleAdManagerOperationId = '';
+async function runGoogleAdManagerLiveReport(){
+ const status=$('riGamStatus'),result=$('riGamResult'),poll=$('riGamPoll');if(!status||!result||!poll)return;
+ status.textContent='Starting saved Google Ad Manager report…';result.innerHTML='';poll.disabled=true;googleAdManagerOperationId='';
+ try{
+  const response=await api('/api/analytics/revenue/google-ad-manager/run',{method:'POST',body:'{}'});
+  if(response.status==='NOT_CONFIGURED'||response.status==='ERROR'){status.textContent=response.message||'Google Ad Manager report could not be started.';return}
+  const data=response.data||{};googleAdManagerOperationId=String(data.operation||'').split('/').pop();
+  if(!googleAdManagerOperationId){status.textContent='Provider did not return a valid report operation.';return}
+  poll.disabled=false;status.textContent='Report started. Operation: '+googleAdManagerOperationId+'. Use Check report status to retrieve results.';
+ }catch(error){status.textContent='Could not start Google Ad Manager report: '+error.message}
+}
+async function pollGoogleAdManagerLiveReport(){
+ const status=$('riGamStatus'),result=$('riGamResult');if(!status||!result)return;
+ if(!googleAdManagerOperationId){status.textContent='Start a report first.';return}
+ status.textContent='Checking Google Ad Manager report status…';
+ try{
+  const response=await api('/api/analytics/revenue/google-ad-manager/runs/'+encodeURIComponent(googleAdManagerOperationId));
+  const data=response.data||{};
+  if(response.status==='NOT_CONFIGURED'||response.status==='ERROR'){status.textContent=response.message||'Report polling failed.';return}
+  if(data.status==='RUNNING'){status.textContent='Google Ad Manager is still generating the report. Check again shortly.';return}
+  if(data.status==='FAILED'){status.textContent='Google Ad Manager report failed: '+esc(data.error?.message||'Provider reported an error.');return}
+  if(data.status==='COMPLETED'){
+   const rows=Array.isArray(data.report_rows)?data.report_rows:[];
+   result.innerHTML='<div class="card"><div class="sectionhead"><b>Google Ad Manager report</b><span class="pill">Completed · estimate only</span></div><p class="muted">'+rows.length+' row(s) returned · currency follows the saved report definition · not imported into payment ledger.</p><details><summary>View report rows</summary><pre class="codeblock" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto">'+esc(JSON.stringify(rows,null,2))+'</pre></details></div>';
+   status.textContent='Google Ad Manager report completed. ledger_imported=false.';if(data.next_page_token)status.textContent+=' Additional pages are available from the provider.';return;
+  }
+  status.textContent='Report status: '+String(data.status||'UNKNOWN')+'. Check again shortly.';
+ }catch(error){status.textContent='Could not check Google Ad Manager report: '+error.message}
 }
 
 async function loadRevenueIntelligence(){

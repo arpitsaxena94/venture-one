@@ -56,4 +56,38 @@ class LiveAdReportControllerTest {
                 LocalDate.parse("2026-10-01"), LocalDate.parse("2026-12-28")));
         verifyNoInteractions(google, mobile);
     }
+
+    @Test void startsGoogleAdManagerReportAsEstimateOnly() throws Exception {
+        GoogleAdsReportingService google = mock(GoogleAdsReportingService.class);
+        MobileAdsReportingService mobile = mock(MobileAdsReportingService.class);
+        when(google.adManagerConfigured()).thenReturn(true);
+        when(google.runAdManagerReport()).thenReturn(new ObjectMapper().readTree(
+                "{\"provider\":\"GOOGLE_AD_MANAGER\",\"operation\":\"networks/123/operations/reports/runs/run_1\",\"status\":\"RUNNING\"}"));
+        var result = new LiveAdReportController(google, mobile).runGoogleAdManagerReport();
+        assertEquals("RUNNING", result.get("status"));
+        assertEquals(true, result.get("estimated"));
+        assertEquals(false, result.get("ledger_imported"));
+        verify(google).runAdManagerReport();
+    }
+
+    @Test void pollsGoogleAdManagerReportWithoutLedgerImport() throws Exception {
+        GoogleAdsReportingService google = mock(GoogleAdsReportingService.class);
+        MobileAdsReportingService mobile = mock(MobileAdsReportingService.class);
+        when(google.adManagerConfigured()).thenReturn(true);
+        when(google.getAdManagerReportRun("run_1", null)).thenReturn(new ObjectMapper().readTree(
+                "{\"provider\":\"GOOGLE_AD_MANAGER\",\"status\":\"COMPLETED\",\"done\":true,\"report_rows\":[{}]}"));
+        var result = new LiveAdReportController(google, mobile).getGoogleAdManagerReport("run_1", null);
+        assertEquals("COMPLETED", result.get("status"));
+        assertEquals(false, result.get("ledger_imported"));
+        verify(google).getAdManagerReportRun("run_1", null);
+    }
+
+    @Test void doesNotCallGoogleAdManagerWhenNotConfigured() throws Exception {
+        GoogleAdsReportingService google = mock(GoogleAdsReportingService.class);
+        MobileAdsReportingService mobile = mock(MobileAdsReportingService.class);
+        when(google.adManagerConfigured()).thenReturn(false);
+        var result = new LiveAdReportController(google, mobile).runGoogleAdManagerReport();
+        assertEquals("NOT_CONFIGURED", result.get("status"));
+        verify(google, never()).runAdManagerReport();
+    }
 }
