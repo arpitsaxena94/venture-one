@@ -16,7 +16,9 @@ public class IntegrationStatusController {
     private final boolean googlePlayConfigured;
     private final boolean googlePlayRtdnConfigured;
     private final boolean admobConfigured;
-    private final boolean adManagerConfigured;\n    private final boolean unityConfigured;\n    private final boolean applovinConfigured;
+    private final boolean adManagerConfigured;
+    private final boolean unityConfigured;
+    private final boolean applovinConfigured;
 
     public IntegrationStatusController(
             @Value("${VENTURE_ANALYTICS_INGEST_API_KEY:}") String visitorKey,
