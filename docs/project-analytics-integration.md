@@ -1,112 +1,39 @@
 # Per-project analytics integration
 
-Venture One provides a separate business analytics workspace for each project key (lowercase slug, for example `star-hunter`).
+Venture One maintains separate analytics workspaces for each project. Send events only from trusted server-side integrations; never expose ingestion or provider secrets in browser or mobile clients.
 
-## Visitor events
+## Stripe signed webhooks
 
-Send events from the project's backend to Venture One. Never put `VENTURE_ANALYTICS_INGEST_API_KEY` in browser JavaScript or a mobile client.
+Endpoint: `POST /api/webhooks/stripe`
 
-```http
-POST /api/integrations/analytics/visitors
-X-Venture-Analytics-Key: <server-side secret>
-Content-Type: application/json
-```
+Configure a Stripe webhook destination to this endpoint and subscribe to:
+- `payment_intent.succeeded`
+- `invoice.paid`
+- `refund.updated` (only refunds with status `succeeded` are recorded)
 
-```json
-{
-  "source_app": "Star Hunter",
-  "project_key": "star-hunter",
-  "event_id": "provider-or-app-generated-unique-event-id",
-  "visitor_hash": "64-character-sha256-of-a-random-consented-visitor-id",
-  "page_path": "/",
-  "referrer_host": "google.com",
-  "occurred_at": "2026-12-27T12:00:00Z"
-}
-```
+Set `STRIPE_WEBHOOK_SECRET` in Venture One to the endpoint signing secret shown by Stripe (the `whsec_...` value). The receiver validates the `Stripe-Signature` header using HMAC-SHA256 over the exact raw body and enforces a five-minute timestamp tolerance before parsing or writing. It accepts successful payment intents, paid invoices, and successful refund updates; unsupported events are acknowledged as ignored. Duplicate Stripe event IDs are idempotently ignored.
 
-Use a random first-party visitor identifier only after appropriate consent, hash it with SHA-256 before forwarding, and do not send names, email addresses, phone numbers, raw IPs, advertising IDs, or full referrer URLs. The endpoint stores the hash, page path, referrer host, and event timestamp. Duplicate `(source_app,event_id)` events are idempotently ignored.
+Each supported Stripe object must include metadata `source_app` (or `project_key`), optionally `product_id`, and `revenue_stream` (ads, premium, or other). Add metadata when creating PaymentIntents or subscription objects so it is carried into the relevant event. Invoice subscription metadata is also read from `subscription_details.metadata`. Stripe amounts are stored in the currency's minor unit. A successful refund is stored as a separate negative-effect event with status `refunded` in analytics aggregation.
 
-Configure `VENTURE_ANALYTICS_INGEST_API_KEY` on Venture One and the same value only in each project's server-side environment. The endpoint is intentionally unavailable until a 32+ character secret is configured.
+The secret is not added to Render by this code change. Add the endpoint signing secret to the production service only when you are ready to configure Stripe's webhook destination.
 
-## Razorpay webhooks
+## Razorpay signed webhooks
 
-A native Razorpay webhook receiver is available at:
+Endpoint: `POST /api/webhooks/razorpay`
 
-```http
-POST /api/webhooks/razorpay
-X-Razorpay-Signature: <Razorpay HMAC-SHA256 signature>
-X-Razorpay-Event-Id: <unique Razorpay webhook event id>
-Content-Type: application/json
-```
+Configure `RAZORPAY_WEBHOOK_SECRET` with the webhook secret from the Razorpay Dashboard. The receiver verifies the exact raw request body and currently accepts `payment.captured` and `refund.processed`. Include `notes.source_app` (or `notes.project_key`), optional `notes.product_id`, and `notes.revenue_stream`. Events are deduplicated by provider and event ID.
 
-Configure `RAZORPAY_WEBHOOK_SECRET` on Venture One using the webhook secret from the Razorpay Dashboard. Do not use the Razorpay API key secret in its place. The receiver verifies the signature against the exact raw request body before parsing or writing anything. It currently accepts `payment.captured` and `refund.processed`; other event types are acknowledged as ignored. Each accepted payment/refund must include `notes.source_app` (or `notes.project_key`) and may include `notes.product_id` and `notes.revenue_stream` (ads, premium, or other). Set these notes when creating the Razorpay order/payment so revenue is attributed to the correct project. Event IDs are deduplicated by provider and event ID.
+## Shared revenue ingestion
 
-The receiver also requires the existing `VENTURE_INGEST_API_KEY` to be configured because the shared revenue ingestion pipeline must be enabled. No environment variables are changed by this code update; add the Razorpay webhook secret only when ready to connect the provider.
+The authenticated shared ingestion endpoint is `POST /api/integrations/revenue/events`, using `X-Venture-Ingest-Key`. It remains available for verified server-side reports from other supported providers. Never send unverified client-side amounts.
 
-## Ads and other premium revenue
+## Visitor analytics
 
-Use the existing verified revenue endpoint for server-verified provider events or reports:
+The visitor endpoint is `POST /api/integrations/analytics/visitors`, using `X-Venture-Analytics-Key`. Send only consented, anonymized visitor hashes; never send names, email addresses, phone numbers, raw IPs, advertising IDs, or full referrer URLs.
 
-```http
-POST /api/integrations/revenue/events
-X-Venture-Ingest-Key: <server-side revenue secret>
-Content-Type: application/json
-```
+## Read analytics and readiness
 
-Example premium purchase:
+- `GET /api/analytics/projects/{projectKey}` returns the project's visitor trend and ingested revenue.
+- `GET /api/integrations/status` reports whether shared ingestion keys and webhook signing secrets are configured. It never exposes secret values and does not claim that a real provider event has been received.
 
-```json
-{
-  "source_app": "Star Hunter",
-  "provider": "STRIPE",
-  "provider_event_id": "evt_provider_unique_id",
-  "event_type": "premium_subscription_payment",
-  "status": "succeeded",
-  "revenue_stream": "premium",
-  "product_id": "premium_monthly",
-  "amount_minor": 49900,
-  "currency": "INR",
-  "occurred_at": "2026-12-27T12:00:00Z"
-}
-```
-
-Example ads earnings (from a verified server-side ad-network report):
-
-```json
-{
-  "source_app": "Star Hunter",
-  "provider": "ADMOB",
-  "provider_event_id": "admob-report-row-unique-id",
-  "event_type": "ad_earnings",
-  "status": "earned",
-  "revenue_stream": "ads",
-  "product_id": "admob",
-  "amount_minor": 1250,
-  "currency": "INR",
-  "occurred_at": "2026-12-27T12:00:00Z"
-}
-```
-
-Supported revenue streams are `ads`, `premium`, and `other`. Supported revenue provider identifiers include AdMob, Google Ad Manager, Unity Ads, AppLovin, Razorpay, Stripe, and Google Play. Only Razorpay has a native signed webhook receiver in this increment; the remaining providers still need their provider-specific authentication/report or webhook adapters.
-
-## Read analytics
-
-The administrator-authenticated endpoint is:
-
-```
-GET /api/analytics/projects/{projectKey}
-```
-
-It returns 7/30-day unique visitors, 30-day pageviews, a daily 14-day trend, the latest anonymous visitor references, and net revenue grouped by stream and currency.
-
-## Privacy and accuracy
-
-- Visitor references are truncated hashes, not identities.
-- No raw IP address or direct personal identifier is stored.
-- Only verified provider events count as revenue.
-- Missing integrations are reported as unavailable; no metrics are fabricated.
-- Follow applicable consent, privacy, retention, and advertising-network requirements.
-
-## Integration readiness status
-
-The authenticated administrator UI reads `GET /api/integrations/status`. It reports only whether server-side secrets are configured, never their values. Razorpay webhook readiness requires both `RAZORPAY_WEBHOOK_SECRET` and the shared `VENTURE_INGEST_API_KEY`. This does not indicate that a real Razorpay webhook has been delivered. Native OAuth/API authentication, webhook/report adapters, and scheduled imports for other providers remain separate work and must not be represented as connected until implemented and tested.
+Only Razorpay and Stripe have native signed webhook receivers in this increment. AdMob, Google Ad Manager, Unity Ads, AppLovin, and Google Play still require their provider-specific API/report or notification adapters. No metrics are fabricated; missing feeds remain unavailable.
