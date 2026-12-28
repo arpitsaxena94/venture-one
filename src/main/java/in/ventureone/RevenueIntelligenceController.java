@@ -56,7 +56,7 @@ public class RevenueIntelligenceController {
                    SUM(CASE WHEN status = 'refunded' THEN amount_minor ELSE 0 END) AS refunded_amount_minor
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
-              AND (? = '' OR regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?)
+              AND (? = '' OR regexp_replace(regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g'), '(^-|-$)', '', 'g') = ?)
             GROUP BY source_app, provider, revenue_stream, currency
             ORDER BY currency, revenue_stream, source_app, provider
             """, from, until, appKey, appKey);
@@ -71,7 +71,7 @@ public class RevenueIntelligenceController {
                      ELSE 0 END) AS net_amount_minor
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
-              AND (? = '' OR regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?)
+              AND (? = '' OR regexp_replace(regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g'), '(^-|-$)', '', 'g') = ?)
             GROUP BY currency, revenue_stream ORDER BY currency, revenue_stream
             """, from, until, appKey, appKey);
 
@@ -85,7 +85,7 @@ public class RevenueIntelligenceController {
                    COUNT(*) AS event_count
             FROM venture_revenue_events
             WHERE occurred_at >= ? AND occurred_at < ?
-              AND (? = '' OR regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g') = ?)
+              AND (? = '' OR regexp_replace(regexp_replace(lower(source_app), '[^a-z0-9]+', '-', 'g'), '(^-|-$)', '', 'g') = ?)
             GROUP BY DATE(occurred_at), currency, revenue_stream
             ORDER BY DATE(occurred_at), currency, revenue_stream
             """, from, until, appKey, appKey);
