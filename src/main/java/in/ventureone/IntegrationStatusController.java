@@ -22,7 +22,9 @@ public class IntegrationStatusController {
             @Value("${RAZORPAY_WEBHOOK_SECRET:}") String razorpayWebhookSecret,
             @Value("${STRIPE_WEBHOOK_SECRET:}") String stripeWebhookSecret,
             @Value("${GOOGLE_PLAY_PACKAGE_NAME:}") String googlePlayPackageName,
-            @Value("${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64:}") String googlePlayServiceAccount) {
+            @Value("${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64:}") String googlePlayServiceAccount,
+            @Value("${GOOGLE_PLAY_PUBSUB_AUDIENCE:}") String googlePlayPubSubAudience,
+            @Value("${GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL:}") String googlePlayPubSubEmail) {
         this.visitorIngestionConfigured = visitorKey != null && visitorKey.length() >= 32;
         this.revenueIngestionConfigured = revenueKey != null && revenueKey.length() >= 32;
         this.razorpayWebhookConfigured = razorpayWebhookSecret != null && !razorpayWebhookSecret.isBlank();
