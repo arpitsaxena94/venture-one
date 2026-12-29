@@ -12,8 +12,16 @@ public class BusinessAnalyticsController {
   public BusinessAnalyticsController(JdbcTemplate jdbc){this.jdbc=jdbc;}
 
   @GetMapping("/overview")
-  public Map<String,Object> overview(@RequestParam(required=false) Long startupId){
+  public Map<String,Object> overview(
+      @RequestParam(required=false) Long startupId,
+      @RequestParam(defaultValue="") String startDate,
+      @RequestParam(defaultValue="") String endDate){
     String scope=startupId==null?"":String.valueOf(startupId);
+    String from=startDate==null?"":startDate.trim();
+    String to=endDate==null?"":endDate.trim();
+    if(!from.isEmpty()) java.time.LocalDate.parse(from);
+    if(!to.isEmpty()) java.time.LocalDate.parse(to);
+    if(!from.isEmpty()&&!to.isEmpty()&&from.compareTo(to)>0) throw new IllegalArgumentException("startDate must be on or before endDate");
     List<Map<String,Object>> financial=jdbc.queryForList("""
       SELECT currency,
         COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('income','revenue')),0) AS income,
@@ -21,8 +29,9 @@ public class BusinessAnalyticsController {
         COUNT(*) AS entry_count
       FROM venture_finance_entries
       WHERE (?='' OR startup_id=?::bigint)
+        AND (?='' OR entry_date>=?::date) AND (?='' OR entry_date<=?::date)
       GROUP BY currency ORDER BY currency
-      """,scope,scope);
+      """,scope,scope,from,from,to,to);
     List<Map<String,Object>> startups=jdbc.queryForList("""
       SELECT s.id,s.name,s.industry,s.stage,
         COALESCE(t.total_tasks,0) AS total_tasks,COALESCE(t.completed_tasks,0) AS completed_tasks,
@@ -68,13 +77,25 @@ public class BusinessAnalyticsController {
         COUNT(*) AS entry_count
       FROM venture_finance_entries f JOIN venture_startups s ON s.id=f.startup_id
       WHERE (?='' OR s.id=?::bigint)
+        AND (?='' OR f.entry_date>=?::date) AND (?='' OR f.entry_date<=?::date)
       GROUP BY s.id,s.name,f.currency ORDER BY s.name,f.currency
-      """,scope,scope);
+      """,scope,scope,from,from,to,to);
     List<Map<String,Object>> campaignsByCurrency=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS campaign_count,COALESCE(SUM(budget),0) AS budget
       FROM venture_campaigns WHERE (?='' OR startup_id=?::bigint)
+        AND (?='' OR starts_on>=?::date) AND (?='' OR starts_on<=?::date)
       GROUP BY currency ORDER BY currency
-      """,scope,scope);
+      """,scope,scope,from,from,to,to);
+    List<Map<String,Object>> monthlyFinance=jdbc.queryForList("""
+      SELECT to_char(date_trunc('month',entry_date),'YYYY-MM') AS month,currency,
+        COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('income','revenue')),0) AS income,
+        COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('expense','cost')),0) AS expenses,
+        COUNT(*) AS entry_count
+      FROM venture_finance_entries
+      WHERE (?='' OR startup_id=?::bigint)
+        AND (?='' OR entry_date>=?::date) AND (?='' OR entry_date<=?::date)
+      GROUP BY date_trunc('month',entry_date),currency ORDER BY month,currency
+      """,scope,scope,from,from,to,to);
     List<Map<String,Object>> portfolioByCurrency=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS asset_count,
         COALESCE(SUM(invested_amount),0) AS invested,
@@ -102,7 +123,10 @@ public class BusinessAnalyticsController {
       """,scope,scope);
     return Map.ofEntries(
       Map.entry("scope",startupId==null?"all":startupId),
+      Map.entry("startDate",from),
+      Map.entry("endDate",to),
       Map.entry("financialByCurrency",financial),
+      Map.entry("monthlyFinance",monthlyFinance),
       Map.entry("startupPerformance",startups),
       Map.entry("financeByStartupCurrency",financeByStartupCurrency),
       Map.entry("portfolioByCurrency",portfolioByCurrency),
