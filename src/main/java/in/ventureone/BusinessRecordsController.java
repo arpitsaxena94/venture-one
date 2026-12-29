@@ -125,7 +125,7 @@ public class BusinessRecordsController {
     @GetMapping("/leads")
     public List<Map<String, Object>> leads() {
         return jdbc.queryForList("""
-            SELECT id,name,company,email,phone,source,status,startup_id AS "startupId",
+            SELECT id,name,company,email,phone,source,status,potential_value AS value,startup_id AS "startupId",
                    notes,metadata,created_at AS "createdAt",updated_at AS "updatedAt"
             FROM venture_leads ORDER BY created_at DESC,id DESC
             """);
@@ -136,11 +136,11 @@ public class BusinessRecordsController {
         if (blank(body.get("name"))) return bad("Lead name is required");
         Number id = jdbc.queryForObject("""
             INSERT INTO venture_leads
-              (name,company,email,phone,source,status,startup_id,notes,metadata)
-            VALUES (?,?,?,?,?,COALESCE(NULLIF(?, ''),'new'),NULLIF(?, '')::bigint,?,COALESCE(?::jsonb,'{}'::jsonb))
+              (name,company,email,phone,source,status,potential_value,startup_id,notes,metadata)
+            VALUES (?,?,?,?,?,COALESCE(NULLIF(?, ''),'new'),COALESCE(NULLIF(?, '')::numeric,0),NULLIF(?, '')::bigint,?,COALESCE(?::jsonb,'{}'::jsonb))
             RETURNING id
             """, Number.class, str(body.get("name")), str(body.get("company")), str(body.get("email")),
-            str(body.get("phone")), str(body.get("source")), str(body.get("status")),
+            str(body.get("phone")), str(body.get("source")), str(body.get("status")), str(body.get("value")),
             str(body.get("startupId")), str(body.get("notes")), json(body.get("metadata")));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved", true, "id", id.longValue()));
     }
@@ -149,11 +149,11 @@ public class BusinessRecordsController {
     public ResponseEntity<?> updateLead(@PathVariable long id, @RequestBody Map<String, Object> body) {
         int n = jdbc.update("""
             UPDATE venture_leads SET name=?,company=?,email=?,phone=?,source=?,
-              status=COALESCE(NULLIF(?, ''),'new'),startup_id=NULLIF(?, '')::bigint,
+              status=COALESCE(NULLIF(?, ''),'new'),potential_value=COALESCE(NULLIF(?, '')::numeric,0),startup_id=NULLIF(?, '')::bigint,
               notes=?,metadata=COALESCE(?::jsonb,metadata),updated_at=now()
             WHERE id=?
             """, str(body.get("name")), str(body.get("company")), str(body.get("email")),
-            str(body.get("phone")), str(body.get("source")), str(body.get("status")),
+            str(body.get("phone")), str(body.get("source")), str(body.get("status")), str(body.get("value")),
             str(body.get("startupId")), str(body.get("notes")), json(body.get("metadata")), id);
         return n == 0 ? ResponseEntity.notFound().build() : ResponseEntity.ok(Map.of("saved", true));
     }
