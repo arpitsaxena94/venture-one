@@ -28,7 +28,7 @@ public class BusinessAnalyticsController {
         COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('expense','cost')),0) AS expenses,
         COUNT(*) AS entry_count
       FROM venture_finance_entries
-      WHERE (?='' OR startup_id=?::bigint)
+      WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
         AND (?='' OR entry_date>=?::date) AND (?='' OR entry_date<=?::date)
       GROUP BY currency ORDER BY currency
       """,scope,scope,from,from,to,to);
@@ -67,7 +67,7 @@ public class BusinessAnalyticsController {
           SUM(COALESCE(NULLIF(metadata->>'reach','')::numeric,0)) reach
         FROM venture_social_accounts WHERE startup_id=s.id
       ) sa ON true
-      WHERE (?='' OR s.id=?::bigint)
+      WHERE (?='' OR s.id=NULLIF(?, '')::bigint)
       ORDER BY s.id
       """,scope,scope);
     List<Map<String,Object>> financeByStartupCurrency=jdbc.queryForList("""
@@ -76,13 +76,13 @@ public class BusinessAnalyticsController {
         COALESCE(SUM(f.amount) FILTER (WHERE lower(f.entry_type) IN ('expense','cost')),0) AS expenses,
         COUNT(*) AS entry_count
       FROM venture_finance_entries f JOIN venture_startups s ON s.id=f.startup_id
-      WHERE (?='' OR s.id=?::bigint)
+      WHERE (?='' OR s.id=NULLIF(?, '')::bigint)
         AND (?='' OR f.entry_date>=?::date) AND (?='' OR f.entry_date<=?::date)
       GROUP BY s.id,s.name,f.currency ORDER BY s.name,f.currency
       """,scope,scope,from,from,to,to);
     List<Map<String,Object>> campaignsByCurrency=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS campaign_count,COALESCE(SUM(budget),0) AS budget
-      FROM venture_campaigns WHERE (?='' OR startup_id=?::bigint)
+      FROM venture_campaigns WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
         AND (?='' OR starts_on>=?::date) AND (?='' OR starts_on<=?::date)
       GROUP BY currency ORDER BY currency
       """,scope,scope,from,from,to,to);
@@ -92,7 +92,7 @@ public class BusinessAnalyticsController {
         COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('expense','cost')),0) AS expenses,
         COUNT(*) AS entry_count
       FROM venture_finance_entries
-      WHERE (?='' OR startup_id=?::bigint)
+      WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
         AND (?='' OR entry_date>=?::date) AND (?='' OR entry_date<=?::date)
       GROUP BY date_trunc('month',entry_date),currency ORDER BY month,currency
       """,scope,scope,from,from,to,to);
@@ -105,20 +105,20 @@ public class BusinessAnalyticsController {
       """);
     List<Map<String,Object>> taskStatus=jdbc.queryForList("""
       SELECT COALESCE(status,'unknown') AS status,COUNT(*) AS count
-      FROM venture_tasks WHERE (?='' OR startup_id=?::bigint)
+      FROM venture_tasks WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
       GROUP BY status ORDER BY status
       """,scope,scope);
     List<Map<String,Object>> leadStatus=jdbc.queryForList("""
       SELECT COALESCE(status,'unknown') AS status,COUNT(*) AS count,
         COALESCE(SUM(potential_value),0) AS potential_value
-      FROM venture_leads WHERE (?='' OR startup_id=?::bigint)
+      FROM venture_leads WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
       GROUP BY status ORDER BY status
       """,scope,scope);
     List<Map<String,Object>> inventory=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS sku_count,
         COALESCE(SUM(quantity*unit_price),0) AS stock_value,
         COUNT(*) FILTER (WHERE quantity<=COALESCE(NULLIF(metadata->>'reorder','')::numeric,0)) AS low_stock_count
-      FROM venture_items WHERE (?='' OR startup_id=?::bigint)
+      FROM venture_items WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
       GROUP BY currency ORDER BY currency
       """,scope,scope);
     return Map.ofEntries(
