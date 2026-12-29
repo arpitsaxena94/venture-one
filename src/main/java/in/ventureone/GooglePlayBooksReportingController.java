@@ -178,7 +178,20 @@ public class GooglePlayBooksReportingController {
     }
 
     private static List<List<String>> readDelimited(byte[] bytes) throws Exception {
-        String content = new String(bytes, StandardCharsets.UTF_8).replace("\uFEFF","");
+        String content;
+        if (bytes.length >= 2 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xfe) {
+            content = new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16LE);
+        } else if (bytes.length >= 2 && (bytes[0] & 0xff) == 0xfe && (bytes[1] & 0xff) == 0xff) {
+            content = new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16BE);
+        } else {
+            // Some Partner Center exports are UTF-16LE without a byte-order mark.
+            int zeroBytes = 0;
+            for (int i = 1; i < bytes.length; i += 2) if (bytes[i] == 0) zeroBytes++;
+            content = bytes.length > 8 && zeroBytes > bytes.length / 8
+                    ? new String(bytes, StandardCharsets.UTF_16LE)
+                    : new String(bytes, StandardCharsets.UTF_8);
+        }
+        content = content.replace("\uFEFF", "").replace("\u0000", "");
         String first = content.lines().findFirst().orElse("");
         char delimiter = first.chars().filter(c -> c=='\t').count() >= first.chars().filter(c -> c==',').count() ? '\t' : ',';
         List<List<String>> result = new ArrayList<>();
