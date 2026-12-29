@@ -29,6 +29,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/webhooks/razorpay", "/api/webhooks/stripe").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/books/reports/drive-sync").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/integrations/revenue/events").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/integrations/analytics/visitors").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/integrations/projecthub/sync").permitAll()
