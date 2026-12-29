@@ -411,8 +411,7 @@ async function loadBusinessReports(){
   businessReportBars('businessInventoryChart',starts.map(x=>({name:x.name,value:x.low_stock_count})));
   businessReportBars('businessSocialChart',starts.map(x=>({name:x.name,value:x.social_reach})));
   businessReportBars('businessCampaignChart',campaigns.map(x=>({name:x.currency,value:x.campaign_count})));
-  const monthEntries=monthly.slice(-12).map(x=>({name:String(x.month_label||'').slice(2)+' '+x.currency,value:Number(x.income||0)}));
-  businessReportBars('businessMonthlyChart',monthEntries,v=>Number(v||0).toLocaleString('en-IN'));
+  businessMonthlyBars(monthly);
   status.textContent='Database report generated '+new Date(d.generatedAt).toLocaleString('en-IN')+'. '+(from||'All dates')+' → '+(to||'Today')+'. Date filters apply to finance entries and campaign start dates; other modules are current snapshots. '+d.currency_note;
   status.className='notice';
  }catch(err){status.textContent='Database report unavailable: '+err.message;status.className='notice negative'}
@@ -426,8 +425,19 @@ function businessReportBars(target,entries,formatter=(v)=>Number(v||0).toLocaleS
 function businessFinanceBars(entries){
  const el=$('businessFinanceChart');if(!el)return;
  if(!entries.length){el.innerHTML='<div class="empty">No finance entries for this selection.</div>';return}
- const max=Math.max(1,...entries.flatMap(x=>[Number(x.income||0),Number(x.expenses||0)]));
- el.innerHTML=entries.slice(0,8).map(x=>'<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:11px"><b>'+esc(x.currency)+'</b><span>Income '+Number(x.income||0).toLocaleString('en-IN')+' · Expense '+Number(x.expenses||0).toLocaleString('en-IN')+'</span></div><div class="bar"><i style="width:'+Math.max(0,Number(x.income||0))/max*100+'%"></i></div><div class="bar"><i style="width:'+Math.max(0,Number(x.expenses||0))/max*100+'%;background:#e49b52"></i></div></div>').join('')+'<div class="muted">Blue = income · Orange = expenses. Each currency is scaled independently within its own row.</div>';
+ el.innerHTML=entries.slice(0,8).map(x=>{
+  const income=Math.max(0,Number(x.income||0)),expenses=Math.max(0,Number(x.expenses||0)),max=Math.max(1,income,expenses);
+  return '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:11px"><b>'+esc(x.currency)+'</b><span>Income '+income.toLocaleString('en-IN')+' · Expense '+expenses.toLocaleString('en-IN')+'</span></div><div class="bar"><i style="width:'+income/max*100+'%"></i></div><div class="bar"><i style="width:'+expenses/max*100+'%;background:#e49b52"></i></div></div>';
+ }).join('')+'<div class="muted">Blue = income · Orange = expenses. Each currency has its own scale; bars are not compared across currencies.</div>';
+}
+function businessMonthlyBars(entries){
+ const el=$('businessMonthlyChart');if(!el)return;
+ if(!entries.length){el.innerHTML='<div class="empty">No monthly finance entries for this selection.</div>';return}
+ const currencies=[...new Set(entries.map(x=>x.currency))];
+ el.innerHTML=currencies.map(currency=>{
+  const group=entries.filter(x=>x.currency===currency).slice(-12),max=Math.max(1,...group.map(x=>Number(x.income||0)));
+  return '<div style="margin:10px 0"><b style="font-size:12px">'+esc(currency)+'</b><div class="chart">'+group.map(x=>'<div class="col" title="'+esc(x.month_label)+': '+Number(x.income||0).toLocaleString('en-IN')+'"><div class="stick" style="height:'+Math.max(3,Number(x.income||0)/max*100)+'%"></div><small>'+esc(String(x.month_label||'').slice(2))+'</small></div>').join('')+'</div></div>';
+ }).join('')+'<div class="muted">Monthly income trend; each currency is charted separately. Refer to the table below for expenses and net.</div>';
 }
 function resetBusinessReportDates(){if($('businessReportStart'))$('businessReportStart').value='';if($('businessReportEnd'))$('businessReportEnd').value='';loadBusinessReports()}
 function exportBusinessReportsCSV(){
