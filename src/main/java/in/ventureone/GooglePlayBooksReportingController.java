@@ -157,8 +157,24 @@ public class GooglePlayBooksReportingController {
             FROM books_sales_transactions GROUP BY title,author,primary_isbn,country_of_sale,payment_currency
             ORDER BY publisher_revenue DESC NULLS LAST LIMIT 100
             """);
+        List<Map<String,Object>> summaries = jdbc.queryForList("""
+            SELECT COALESCE(NULLIF(earnings_currency,''),'Not specified · local currency') AS currency,
+              SUM(units_purchased) AS units_purchased, SUM(units_refunded) AS units_refunded,
+              SUM(net_units_sold) AS net_units_sold, SUM(publisher_earnings) AS publisher_earnings,
+              COUNT(*) AS title_country_rows
+            FROM books_sales_summary
+            GROUP BY COALESCE(NULLIF(earnings_currency,''),'Not specified · local currency')
+            ORDER BY currency
+            """);
+        List<Map<String,Object>> summaryTitles = jdbc.queryForList("""
+            SELECT title,author,primary_isbn,country_of_sale,units_purchased,units_refunded,
+              net_units_sold,publisher_earnings,
+              COALESCE(NULLIF(earnings_currency,''),'Not specified · local currency') AS currency
+            FROM books_sales_summary ORDER BY publisher_earnings DESC NULLS LAST LIMIT 100
+            """);
         return Map.of("imports",imports,"transaction_totals_by_currency",transactions,"title_breakdown",titles,
-                "accounting_note","Transaction-report amounts are publisher-reported sales activity, not proof of a bank payout. Earnings reports are separate and must not be added to sales transaction totals. Currency totals are never combined.");
+                "sales_summary_totals",summaries,"sales_summary_titles",summaryTitles,
+                "accounting_note","Sales summary and transaction reports are separate views and may overlap; never add their totals together. Summary currency is shown only when supplied in the file; otherwise the report's local-currency context is retained without guessing. Earnings reports are separate payout-oriented records.");
     }
 
     private static List<List<String>> readDelimited(byte[] bytes) throws Exception {
