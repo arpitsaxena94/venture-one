@@ -87,7 +87,7 @@ public class BusinessAnalyticsController {
       GROUP BY currency ORDER BY currency
       """,scope,scope,from,from,to,to);
     List<Map<String,Object>> monthlyFinance=jdbc.queryForList("""
-      SELECT to_char(date_trunc('month',entry_date),'YYYY-MM') AS month,currency,
+      SELECT to_char(date_trunc('month',entry_date),'YYYY-MM') AS month_label,currency,
         COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('income','revenue')),0) AS income,
         COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('expense','cost')),0) AS expenses,
         COUNT(*) AS entry_count
