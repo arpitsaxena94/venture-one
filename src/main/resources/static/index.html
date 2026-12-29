@@ -412,11 +412,17 @@ async function loadBusinessReports(){
 function resetBusinessReportDates(){if($('businessReportStart'))$('businessReportStart').value='';if($('businessReportEnd'))$('businessReportEnd').value='';loadBusinessReports()}
 function exportBusinessReportsCSV(){
  const d=window.lastBusinessReportsData;if(!d){toast('Load the report before exporting.');return}
- const rows=[['Section','Month','Startup','Currency','Metric','Value']];
- (d.monthlyFinance||[]).forEach(x=>{rows.push(['Monthly finance',x.month,'',x.currency,'Income',x.income]);rows.push(['Monthly finance',x.month,'',x.currency,'Expenses',x.expenses]);rows.push(['Monthly finance',x.month,'',x.currency,'Entries',x.entry_count])});
- (d.financeByStartupCurrency||[]).forEach(x=>{rows.push(['Startup finance','',x.startup_name,x.currency,'Income',x.income]);rows.push(['Startup finance','',x.startup_name,x.currency,'Expenses',x.expenses]);rows.push(['Startup finance','',x.startup_name,x.currency,'Entries',x.entry_count])});
- (d.inventoryByCurrency||[]).forEach(x=>{rows.push(['Inventory','','',x.currency,'SKUs',x.sku_count]);rows.push(['Inventory','','',x.currency,'Stock value',x.stock_value]);rows.push(['Inventory','','',x.currency,'Low stock',x.low_stock_count])});
- (d.portfolioByCurrency||[]).forEach(x=>{rows.push(['Portfolio','','',x.currency,'Invested',x.invested]);rows.push(['Portfolio','','',x.currency,'Valuation',x.valuation])});
+ const rows=[['Section','Period','Startup','Status / Currency','Metric','Value']];
+ const add=(section,period,startup,group,metric,value)=>rows.push([section,period||'',startup||'',group||'',metric,value??'']);
+ (d.monthlyFinance||[]).forEach(x=>{add('Monthly finance',x.month_label,'',x.currency,'Income',x.income);add('Monthly finance',x.month_label,'',x.currency,'Expenses',x.expenses);add('Monthly finance',x.month_label,'',x.currency,'Entries',x.entry_count)});
+ (d.financialByCurrency||[]).forEach(x=>{add('Finance summary','', '',x.currency,'Income',x.income);add('Finance summary','', '',x.currency,'Expenses',x.expenses);add('Finance summary','', '',x.currency,'Entries',x.entry_count)});
+ (d.financeByStartupCurrency||[]).forEach(x=>{add('Startup finance','',x.startup_name,x.currency,'Income',x.income);add('Startup finance','',x.startup_name,x.currency,'Expenses',x.expenses);add('Startup finance','',x.startup_name,x.currency,'Entries',x.entry_count)});
+ (d.campaignsByCurrency||[]).forEach(x=>{add('Campaigns','', '',x.currency,'Campaign count',x.campaign_count);add('Campaigns','', '',x.currency,'Budget',x.budget)});
+ (d.inventoryByCurrency||[]).forEach(x=>{add('Inventory','', '',x.currency,'SKUs',x.sku_count);add('Inventory','', '',x.currency,'Stock value',x.stock_value);add('Inventory','', '',x.currency,'Low stock',x.low_stock_count)});
+ (d.portfolioByCurrency||[]).forEach(x=>{add('Portfolio','', '',x.currency,'Assets',x.asset_count);add('Portfolio','', '',x.currency,'Invested',x.invested);add('Portfolio','', '',x.currency,'Valuation',x.valuation)});
+ (d.taskStatus||[]).forEach(x=>add('Tasks','', '',x.status,'Count',x.count));
+ (d.leadStatus||[]).forEach(x=>{add('Leads','', '',x.status,'Count',x.count);add('Leads','', '',x.status,'Potential value · currency unspecified',x.potential_value)});
+ (d.startupPerformance||[]).forEach(x=>{add('Startup performance','',x.name,'','Tasks completed',x.completed_tasks);add('Startup performance','',x.name,'','Tasks total',x.total_tasks);add('Startup performance','',x.name,'','Lead count',x.lead_count);add('Startup performance','',x.name,'','Team members',x.member_count);add('Startup performance','',x.name,'','Inventory SKUs',x.item_count);add('Startup performance','',x.name,'','Low stock',x.low_stock_count);add('Startup performance','',x.name,'','Campaigns',x.campaign_count);add('Startup performance','',x.name,'','Documents',x.document_count);add('Startup performance','',x.name,'','Social accounts',x.social_accounts);add('Startup performance','',x.name,'','Social followers',x.social_followers);add('Startup performance','',x.name,'','Social reach',x.social_reach)});
  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='venture-one-business-report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);toast('Business report CSV exported');
 }
