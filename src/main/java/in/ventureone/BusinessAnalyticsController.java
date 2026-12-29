@@ -29,7 +29,11 @@ public class BusinessAnalyticsController {
         COALESCE(l.lead_count,0) AS lead_count,COALESCE(l.pipeline_value,0) AS pipeline_value,
         COALESCE(m.member_count,0) AS member_count,
         COALESCE(i.item_count,0) AS item_count,COALESCE(i.low_stock_count,0) AS low_stock_count,
-        COALESCE(c.campaign_count,0) AS campaign_count,COALESCE(c.campaign_budget,0) AS campaign_budget
+        COALESCE(c.campaign_count,0) AS campaign_count,
+        COALESCE(d.document_count,0) AS document_count,
+        COALESCE(sa.account_count,0) AS social_accounts,
+        COALESCE(sa.followers,0) AS social_followers,
+        COALESCE(sa.reach,0) AS social_reach
       FROM venture_startups s
       LEFT JOIN LATERAL (
         SELECT COUNT(*) total_tasks,COUNT(*) FILTER (WHERE lower(status) IN ('done','completed')) completed_tasks
@@ -45,8 +49,15 @@ public class BusinessAnalyticsController {
         FROM venture_items WHERE startup_id=s.id
       ) i ON true
       LEFT JOIN LATERAL (
-        SELECT COUNT(*) campaign_count,SUM(budget) campaign_budget FROM venture_campaigns WHERE startup_id=s.id
+        SELECT COUNT(*) campaign_count FROM venture_campaigns WHERE startup_id=s.id
       ) c ON true
+      LEFT JOIN LATERAL (SELECT COUNT(*) document_count FROM venture_documents WHERE startup_id=s.id) d ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) account_count,
+          SUM(COALESCE(NULLIF(metadata->>'followers','')::numeric,0)) followers,
+          SUM(COALESCE(NULLIF(metadata->>'reach','')::numeric,0)) reach
+        FROM venture_social_accounts WHERE startup_id=s.id
+      ) sa ON true
       WHERE (?='' OR s.id=?::bigint)
       ORDER BY s.id
       """,scope,scope);
@@ -58,6 +69,11 @@ public class BusinessAnalyticsController {
       FROM venture_finance_entries f JOIN venture_startups s ON s.id=f.startup_id
       WHERE (?='' OR s.id=?::bigint)
       GROUP BY s.id,s.name,f.currency ORDER BY s.name,f.currency
+      """,scope,scope);
+    List<Map<String,Object>> campaignsByCurrency=jdbc.queryForList("""
+      SELECT currency,COUNT(*) AS campaign_count,COALESCE(SUM(budget),0) AS budget
+      FROM venture_campaigns WHERE (?='' OR startup_id=?::bigint)
+      GROUP BY currency ORDER BY currency
       """,scope,scope);
     List<Map<String,Object>> portfolioByCurrency=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS asset_count,
@@ -86,7 +102,7 @@ public class BusinessAnalyticsController {
       """,scope,scope);
     return Map.of("scope",startupId==null?"all":startupId,"financialByCurrency",financial,
       "startupPerformance",startups,"financeByStartupCurrency",financeByStartupCurrency,
-      "portfolioByCurrency",portfolioByCurrency,"taskStatus",taskStatus,"leadStatus",leadStatus,
+      "portfolioByCurrency",portfolioByCurrency,"campaignsByCurrency",campaignsByCurrency,"taskStatus",taskStatus,"leadStatus",leadStatus,
       "inventoryByCurrency",inventory,"generatedAt",java.time.Instant.now().toString(),
       "currency_note","Amounts are grouped by currency and are never added across currencies.");
   }
