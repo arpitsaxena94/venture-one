@@ -3,6 +3,7 @@ package in.ventureone;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -14,9 +15,11 @@ import java.util.Map;
 @CrossOrigin(origins = "*")
 public class BusinessRecordsController {
     private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
 
-    public BusinessRecordsController(JdbcTemplate jdbc) {
+    public BusinessRecordsController(JdbcTemplate jdbc, ObjectMapper mapper) {
         this.jdbc = jdbc;
+        this.mapper = mapper;
     }
 
     // Portfolio
@@ -169,8 +172,13 @@ public class BusinessRecordsController {
         return value == null ? "" : value.toString();
     }
 
-    private static String json(Object value) {
-        return value == null ? null : value.toString();
+    private String json(Object value) {
+        if (value == null) return null;
+        try {
+            return mapper.writeValueAsString(value);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalArgumentException("Invalid JSON metadata", ex);
+        }
     }
 
     private static ResponseEntity<?> bad(String message) {
