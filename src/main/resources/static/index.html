@@ -203,7 +203,8 @@ async function loadTableData(){
  db.campaigns=campaigns.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),budget:Number(x.budget||0),leads:Number(x.leads||0)}));
  db.documents=documents.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId)}));
  db.socialAccounts=socialAccounts.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),followers:Number(x.followers||0),reach:Number(x.reach||0),engagement:Number(x.engagement||0),revenue:Number(x.revenue||0),expense:Number(x.expense||0)}));
-  db.portfolio=portfolio.map(x=>({...x,id:Number(x.id),ownershipPercent:Number(x.ownershipPercent||0),investedAmount:Number(x.investedAmount||0),currentValuation:Number(x.currentValuation||0)}));\n  integrations.forEach(x=>{db.integrations[x.integrationKey]={...(x.config||{}),status:x.status,provider:x.provider}});
+  db.portfolio=portfolio.map(x=>({...x,id:Number(x.id),ownershipPercent:Number(x.ownershipPercent||0),investedAmount:Number(x.investedAmount||0),currentValuation:Number(x.currentValuation||0)}));
+  integrations.forEach(x=>{db.integrations[x.integrationKey]={...(x.config||{}),status:x.status,provider:x.provider}});
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2200)}
 function activeIds(){let v=$('workspaceFilter').value;return v==='all'?db.startups.map(s=>s.id):db.startups.filter(s=>String(s.id)===v).map(s=>s.id)}
