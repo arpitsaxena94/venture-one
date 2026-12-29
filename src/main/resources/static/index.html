@@ -184,7 +184,7 @@ function save(){
  localStorage.setItem(KEY,JSON.stringify(db));
  render();
  if(serverReady){
-  const legacy={...db,startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],portfolio:[]};
+  const legacy={...db,startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],portfolio:[],integrations:{lastShopSnapshot:db.integrations.lastShopSnapshot,lastShopSync:db.integrations.lastShopSync}};
   clearTimeout(saveTimer);
   saveTimer=setTimeout(async()=>{try{await api('/api/state',{method:'PUT',body:JSON.stringify(legacy)});toast('Saved to Venture One tables and workspace database')}catch(err){toast('Server save failed: '+err.message)}},250);
  } else {toast('Saved locally; waiting for backend')}
