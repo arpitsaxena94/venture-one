@@ -29,7 +29,7 @@ public class WorkspaceRecordsController {
       INSERT INTO venture_members(id,name,email,role,status,startup_id,metadata)
       VALUES(?,?,?,?,?,?,?::jsonb) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,email=EXCLUDED.email,
       role=EXCLUDED.role,status=EXCLUDED.status,startup_id=EXCLUDED.startup_id,metadata=EXCLUDED.metadata
-      """,id(b.get("id")),s(b.get("name")),s(b.get("email")),s(b.get("role")),s(b.getOrDefault("status","active")),id(b.get("startupId")),json(meta(b,"id","name","email","role","status","startupId","salary")));
+      """,id(b.get("id")),s(b.get("name")),s(b.get("email")),s(b.get("role")),s(b.getOrDefault("status","active")),id(b.get("startupId")),json(meta(b,"id","name","email","role","status","startupId")));
     return ResponseEntity.ok(Map.of("saved",true));
   }
   @DeleteMapping("/members/{id}") public ResponseEntity<?> deleteMember(@PathVariable long id){return delete("venture_members",id);}
@@ -50,7 +50,7 @@ public class WorkspaceRecordsController {
       startup_id=EXCLUDED.startup_id,metadata=EXCLUDED.metadata,updated_at=now()
       """,id(b.get("id")),s(b.get("name")),s(b.get("itemType")),s(b.get("sku")),s(b.get("qty")!=null?b.get("qty"):b.get("quantity")),
       s(b.get("cost")!=null?b.get("cost"):b.get("unitPrice")),s(b.get("currency")),s(b.get("status")),id(b.get("startupId")),
-      json(meta(b,"id","name","itemType","sku","qty","quantity","cost","unitPrice","currency","status","startupId","reorder")));
+      json(meta(b,"id","name","itemType","sku","qty","quantity","cost","unitPrice","currency","status","startupId")));
     return ResponseEntity.ok(Map.of("saved",true));
   }
   @DeleteMapping("/items/{id}") public ResponseEntity<?> deleteItem(@PathVariable long id){return delete("venture_items",id);}
