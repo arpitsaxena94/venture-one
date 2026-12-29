@@ -29,7 +29,7 @@ public class BusinessAnalyticsController {
         COUNT(*) AS entry_count
       FROM venture_finance_entries
       WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
-        AND (?='' OR entry_date>=?::date) AND (?='' OR entry_date<=?::date)
+        AND (?='' OR entry_date>=NULLIF(?, '')::date) AND (?='' OR entry_date<=NULLIF(?, '')::date)
       GROUP BY currency ORDER BY currency
       """,scope,scope,from,from,to,to);
     List<Map<String,Object>> startups=jdbc.queryForList("""
@@ -77,13 +77,13 @@ public class BusinessAnalyticsController {
         COUNT(*) AS entry_count
       FROM venture_finance_entries f JOIN venture_startups s ON s.id=f.startup_id
       WHERE (?='' OR s.id=NULLIF(?, '')::bigint)
-        AND (?='' OR f.entry_date>=?::date) AND (?='' OR f.entry_date<=?::date)
+        AND (?='' OR f.entry_date>=NULLIF(?, '')::date) AND (?='' OR f.entry_date<=NULLIF(?, '')::date)
       GROUP BY s.id,s.name,f.currency ORDER BY s.name,f.currency
       """,scope,scope,from,from,to,to);
     List<Map<String,Object>> campaignsByCurrency=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS campaign_count,COALESCE(SUM(budget),0) AS budget
       FROM venture_campaigns WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
-        AND (?='' OR starts_on>=?::date) AND (?='' OR starts_on<=?::date)
+        AND (?='' OR starts_on>=NULLIF(?, '')::date) AND (?='' OR starts_on<=NULLIF(?, '')::date)
       GROUP BY currency ORDER BY currency
       """,scope,scope,from,from,to,to);
     List<Map<String,Object>> monthlyFinance=jdbc.queryForList("""
@@ -93,7 +93,7 @@ public class BusinessAnalyticsController {
         COUNT(*) AS entry_count
       FROM venture_finance_entries
       WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
-        AND (?='' OR entry_date>=?::date) AND (?='' OR entry_date<=?::date)
+        AND (?='' OR entry_date>=NULLIF(?, '')::date) AND (?='' OR entry_date<=NULLIF(?, '')::date)
       GROUP BY date_trunc('month',entry_date),currency ORDER BY month,currency
       """,scope,scope,from,from,to,to);
     List<Map<String,Object>> portfolioByCurrency=jdbc.queryForList("""
