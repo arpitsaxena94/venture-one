@@ -19,7 +19,7 @@ public class WorkspaceRecordsController {
 
   @GetMapping("/members")
   public List<Map<String,Object>> members(){return jdbc.queryForList("""
-    SELECT id,name,email,role,status,startup_id AS "startupId",metadata
+    SELECT id,name,email,role,status,startup_id AS "startupId",COALESCE(NULLIF(metadata->>'salary','')::numeric,0) AS salary,metadata
     FROM venture_members ORDER BY id DESC
     """);}
   @PostMapping("/members")
@@ -36,7 +36,7 @@ public class WorkspaceRecordsController {
 
   @GetMapping("/items")
   public List<Map<String,Object>> items(){return jdbc.queryForList("""
-    SELECT id,name,item_type AS "itemType",sku,quantity,unit_price AS "unitPrice",currency,status,
+    SELECT id,name,item_type AS "itemType",sku,quantity,quantity AS qty,unit_price AS cost,COALESCE(NULLIF(metadata->>'reorder','')::numeric,0) AS reorder,currency,status,
     startup_id AS "startupId",metadata FROM venture_items ORDER BY id DESC
     """);}
   @PostMapping("/items")
@@ -57,7 +57,7 @@ public class WorkspaceRecordsController {
 
   @GetMapping("/campaigns")
   public List<Map<String,Object>> campaigns(){return jdbc.queryForList("""
-    SELECT id,name,channel,status,budget,currency,starts_on AS "startsOn",ends_on AS "endsOn",
+    SELECT id,name,channel,status,budget,currency,starts_on AS "startsOn",ends_on AS "endsOn",COALESCE(NULLIF(metrics->>'leads','')::numeric,0) AS leads,
     startup_id AS "startupId",metrics FROM venture_campaigns ORDER BY id DESC
     """);}
   @PostMapping("/campaigns")
@@ -79,7 +79,7 @@ public class WorkspaceRecordsController {
 
   @GetMapping("/documents")
   public List<Map<String,Object>> documents(){return jdbc.queryForList("""
-    SELECT id,title AS name,document_type AS category,storage_url AS link,startup_id AS "startupId",metadata
+    SELECT id,title AS name,document_type AS category,storage_url AS link,startup_id AS "startupId",metadata->>'date' AS date,COALESCE(metadata->>'notes','') AS notes,metadata
     FROM venture_documents ORDER BY id DESC
     """);}
   @PostMapping("/documents")
@@ -97,7 +97,7 @@ public class WorkspaceRecordsController {
 
   @GetMapping("/social-accounts")
   public List<Map<String,Object>> socialAccounts(){return jdbc.queryForList("""
-    SELECT id,platform,account_name AS name,account_url AS url,status,startup_id AS "startupId",metadata
+    SELECT id,platform,account_name AS name,account_url AS url,status,startup_id AS "startupId",COALESCE(NULLIF(metadata->>'followers','')::numeric,0) AS followers,COALESCE(NULLIF(metadata->>'reach','')::numeric,0) AS reach,COALESCE(NULLIF(metadata->>'engagement','')::numeric,0) AS engagement,COALESCE(NULLIF(metadata->>'revenue','')::numeric,0) AS revenue,COALESCE(NULLIF(metadata->>'expense','')::numeric,0) AS expense,metadata
     FROM venture_social_accounts ORDER BY id DESC
     """);}
   @PostMapping("/social-accounts")
