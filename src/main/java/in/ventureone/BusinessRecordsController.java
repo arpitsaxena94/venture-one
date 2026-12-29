@@ -39,12 +39,12 @@ public class BusinessRecordsController {
         if (blank(body.get("name"))) return bad("Portfolio name is required");
         Number id = jdbc.queryForObject("""
             INSERT INTO venture_portfolio
-              (name,asset_type,ownership_percent,invested_amount,current_valuation,currency,status,acquired_on,notes,metadata)
-            VALUES (?,?,NULLIF(?, '')::numeric,NULLIF(?, '')::numeric,NULLIF(?, '')::numeric,
+              (id,name,asset_type,ownership_percent,invested_amount,current_valuation,currency,status,acquired_on,notes,metadata)
+            VALUES (?,?,?,NULLIF(?, '')::numeric,NULLIF(?, '')::numeric,NULLIF(?, '')::numeric,
                     COALESCE(NULLIF(?, ''),'INR'),COALESCE(NULLIF(?, ''),'active'),
                     NULLIF(?, '')::date,?,COALESCE(?::jsonb,'{}'::jsonb))
             RETURNING id
-            """, Number.class, str(body.get("name")), str(body.get("assetType")),
+            """, Number.class, str(body.get("id")), str(body.get("name")), str(body.get("assetType")),
             str(body.get("ownershipPercent")), str(body.get("investedAmount")),
             str(body.get("currentValuation")), str(body.get("currency")), str(body.get("status")),
             str(body.get("acquiredOn")), str(body.get("notes")), json(body.get("metadata")));
@@ -88,12 +88,12 @@ public class BusinessRecordsController {
         if (blank(body.get("entryType")) || blank(body.get("amount"))) return bad("entryType and amount are required");
         Number id = jdbc.queryForObject("""
             INSERT INTO venture_finance_entries
-              (entry_type,category,description,amount,currency,entry_date,startup_id,payment_status,reference,metadata)
-            VALUES (?,?,?,?::numeric,COALESCE(NULLIF(?, ''),'INR'),
+              (id,entry_type,category,description,amount,currency,entry_date,startup_id,payment_status,reference,metadata)
+            VALUES (?,?, ?,?,?::numeric,COALESCE(NULLIF(?, ''),'INR'),
                     COALESCE(NULLIF(?, '')::date,CURRENT_DATE),NULLIF(?, '')::bigint,
                     COALESCE(NULLIF(?, ''),'recorded'),?,COALESCE(?::jsonb,'{}'::jsonb))
             RETURNING id
-            """, Number.class, str(body.get("entryType")), str(body.get("category")),
+            """, Number.class, str(body.get("id")), str(body.get("entryType")), str(body.get("category")),
             str(body.get("description")), str(body.get("amount")), str(body.get("currency")),
             str(body.get("date")), str(body.get("startupId")), str(body.get("paymentStatus")),
             str(body.get("reference")), json(body.get("metadata")));
@@ -136,10 +136,10 @@ public class BusinessRecordsController {
         if (blank(body.get("name"))) return bad("Lead name is required");
         Number id = jdbc.queryForObject("""
             INSERT INTO venture_leads
-              (name,company,email,phone,source,status,potential_value,startup_id,notes,metadata)
-            VALUES (?,?,?,?,?,COALESCE(NULLIF(?, ''),'new'),COALESCE(NULLIF(?, '')::numeric,0),NULLIF(?, '')::bigint,?,COALESCE(?::jsonb,'{}'::jsonb))
+              (id,name,company,email,phone,source,status,potential_value,startup_id,notes,metadata)
+            VALUES (?,?,?,?,?,?,COALESCE(NULLIF(?, ''),'new'),COALESCE(NULLIF(?, '')::numeric,0),NULLIF(?, '')::bigint,?,COALESCE(?::jsonb,'{}'::jsonb))
             RETURNING id
-            """, Number.class, str(body.get("name")), str(body.get("company")), str(body.get("email")),
+            """, Number.class, str(body.get("id")), str(body.get("name")), str(body.get("company")), str(body.get("email")),
             str(body.get("phone")), str(body.get("source")), str(body.get("status")), str(body.get("value")),
             str(body.get("startupId")), str(body.get("notes")), json(body.get("metadata")));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved", true, "id", id.longValue()));
@@ -162,6 +162,143 @@ public class BusinessRecordsController {
     public ResponseEntity<?> deleteLead(@PathVariable long id) {
         int n = jdbc.update("DELETE FROM venture_leads WHERE id=?", id);
         return n == 0 ? ResponseEntity.notFound().build() : ResponseEntity.ok(Map.of("deleted", true));
+    }
+
+
+    // Team members
+    @GetMapping("/members")
+    public List<Map<String,Object>> members() {
+        return jdbc.queryForList("""
+            SELECT id,name,email,role,status,startup_id AS "startupId",
+                   COALESCE((metadata->>'salary')::numeric,0) AS salary
+            FROM venture_members ORDER BY id DESC
+            """);
+    }
+    @PostMapping("/members")
+    public ResponseEntity<?> createMember(@RequestBody Map<String,Object> body) {
+        if (body.get("id")==null || blank(body.get("name"))) return bad("Member id and name are required");
+        jdbc.update("""
+            INSERT INTO venture_members(id,name,email,role,status,startup_id,metadata)
+            VALUES(?,?,?,?,COALESCE(NULLIF(?,''),'active'),NULLIF(?, '')::bigint,
+                   jsonb_build_object('salary',COALESCE(NULLIF(?, '')::numeric,0)))
+            """, str(body.get("id")),str(body.get("name")),str(body.get("email")),str(body.get("role")),
+            str(body.get("status")),str(body.get("startupId")),str(body.get("salary")));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved",true));
+    }
+    @DeleteMapping("/members/{id}")
+    public ResponseEntity<?> deleteMember(@PathVariable long id) {
+        int n=jdbc.update("DELETE FROM venture_members WHERE id=?",id);
+        return n==0?ResponseEntity.notFound().build():ResponseEntity.ok(Map.of("deleted",true));
+    }
+
+    // Inventory
+    @GetMapping("/items")
+    public List<Map<String,Object>> items() {
+        return jdbc.queryForList("""
+            SELECT id,name,sku,quantity AS qty,unit_price AS cost,startup_id AS "startupId",
+              COALESCE((metadata->>'reorder')::numeric,0) AS reorder
+            FROM venture_items ORDER BY id DESC
+            """);
+    }
+    @PostMapping("/items")
+    public ResponseEntity<?> createItem(@RequestBody Map<String,Object> body) {
+        if(body.get("id")==null||blank(body.get("name"))) return bad("Item id and name are required");
+        jdbc.update("""
+            INSERT INTO venture_items(id,name,sku,quantity,unit_price,status,startup_id,metadata)
+            VALUES(?,?,?,COALESCE(NULLIF(?, '')::numeric,0),NULLIF(?, '')::numeric,'active',
+                   NULLIF(?, '')::bigint,jsonb_build_object('reorder',COALESCE(NULLIF(?, '')::numeric,0)))
+            """,str(body.get("id")),str(body.get("name")),str(body.get("sku")),str(body.get("qty")),
+            str(body.get("cost")),str(body.get("startupId")),str(body.get("reorder")));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved",true));
+    }
+    @DeleteMapping("/items/{id}")
+    public ResponseEntity<?> deleteItem(@PathVariable long id) {
+        int n=jdbc.update("DELETE FROM venture_items WHERE id=?",id);
+        return n==0?ResponseEntity.notFound().build():ResponseEntity.ok(Map.of("deleted",true));
+    }
+
+    // Marketing campaigns
+    @GetMapping("/campaigns")
+    public List<Map<String,Object>> campaigns() {
+        return jdbc.queryForList("""
+            SELECT id,name,channel,budget,status,startup_id AS "startupId",
+              COALESCE((metrics->>'leads')::numeric,0) AS leads
+            FROM venture_campaigns ORDER BY id DESC
+            """);
+    }
+    @PostMapping("/campaigns")
+    public ResponseEntity<?> createCampaign(@RequestBody Map<String,Object> body) {
+        if(body.get("id")==null||blank(body.get("name"))) return bad("Campaign id and name are required");
+        jdbc.update("""
+            INSERT INTO venture_campaigns(id,name,channel,status,budget,startup_id,metrics)
+            VALUES(?,?,?,COALESCE(NULLIF(?, ''),'draft'),NULLIF(?, '')::numeric,
+              NULLIF(?, '')::bigint,jsonb_build_object('leads',COALESCE(NULLIF(?, '')::numeric,0)))
+            """,str(body.get("id")),str(body.get("name")),str(body.get("channel")),str(body.get("status")),
+            str(body.get("budget")),str(body.get("startupId")),str(body.get("leads")));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved",true));
+    }
+    @DeleteMapping("/campaigns/{id}")
+    public ResponseEntity<?> deleteCampaign(@PathVariable long id) {
+        int n=jdbc.update("DELETE FROM venture_campaigns WHERE id=?",id);
+        return n==0?ResponseEntity.notFound().build():ResponseEntity.ok(Map.of("deleted",true));
+    }
+
+    // Documents
+    @GetMapping("/documents")
+    public List<Map<String,Object>> documents() {
+        return jdbc.queryForList("""
+            SELECT id,title AS name,document_type AS category,storage_url AS link,
+              startup_id AS "startupId",metadata->>'date' AS date,metadata->>'notes' AS notes
+            FROM venture_documents ORDER BY id DESC
+            """);
+    }
+    @PostMapping("/documents")
+    public ResponseEntity<?> createDocument(@RequestBody Map<String,Object> body) {
+        if(body.get("id")==null||blank(body.get("name"))) return bad("Document id and name are required");
+        jdbc.update("""
+            INSERT INTO venture_documents(id,title,document_type,storage_url,startup_id,metadata)
+            VALUES(?,?,?,?,NULLIF(?, '')::bigint,jsonb_build_object('date',?,'notes',?))
+            """,str(body.get("id")),str(body.get("name")),str(body.get("category")),str(body.get("link")),
+            str(body.get("startupId")),str(body.get("date")),str(body.get("notes")));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved",true));
+    }
+    @DeleteMapping("/documents/{id}")
+    public ResponseEntity<?> deleteDocument(@PathVariable long id) {
+        int n=jdbc.update("DELETE FROM venture_documents WHERE id=?",id);
+        return n==0?ResponseEntity.notFound().build():ResponseEntity.ok(Map.of("deleted",true));
+    }
+
+    // Social accounts and performance metrics
+    @GetMapping("/social-accounts")
+    public List<Map<String,Object>> socialAccounts() {
+        return jdbc.queryForList("""
+            SELECT id,platform,account_name AS name,account_url AS url,status,startup_id AS "startupId",
+              COALESCE((metadata->>'followers')::numeric,0) AS followers,
+              COALESCE((metadata->>'reach')::numeric,0) AS reach,
+              COALESCE((metadata->>'engagement')::numeric,0) AS engagement,
+              COALESCE((metadata->>'revenue')::numeric,0) AS revenue,
+              COALESCE((metadata->>'expense')::numeric,0) AS expense
+            FROM venture_social_accounts ORDER BY id DESC
+            """);
+    }
+    @PostMapping("/social-accounts")
+    public ResponseEntity<?> createSocialAccount(@RequestBody Map<String,Object> body) {
+        if(body.get("id")==null||blank(body.get("platform"))) return bad("Social account id and platform are required");
+        jdbc.update("""
+            INSERT INTO venture_social_accounts(id,platform,account_name,account_url,status,startup_id,metadata)
+            VALUES(?,?,?,?,?,NULLIF(?, '')::bigint,
+              jsonb_build_object('followers',COALESCE(NULLIF(?, '')::numeric,0),
+                'reach',COALESCE(NULLIF(?, '')::numeric,0),'engagement',COALESCE(NULLIF(?, '')::numeric,0),
+                'revenue',COALESCE(NULLIF(?, '')::numeric,0),'expense',COALESCE(NULLIF(?, '')::numeric,0)))
+            """,str(body.get("id")),str(body.get("platform")),str(body.get("name")),str(body.get("url")),
+            str(body.get("status")),str(body.get("startupId")),str(body.get("followers")),str(body.get("reach")),
+            str(body.get("engagement")),str(body.get("revenue")),str(body.get("expense")));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved",true));
+    }
+    @DeleteMapping("/social-accounts/{id}")
+    public ResponseEntity<?> deleteSocialAccount(@PathVariable long id) {
+        int n=jdbc.update("DELETE FROM venture_social_accounts WHERE id=?",id);
+        return n==0?ResponseEntity.notFound().build():ResponseEntity.ok(Map.of("deleted",true));
     }
 
     private static boolean blank(Object value) {
