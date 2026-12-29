@@ -171,7 +171,7 @@
 <script>
 'use strict';
 const KEY='venture_one_v1';
-const emptyDB=()=>({startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],integrations:{shubhlabh:{baseUrl:'http://192.168.1.58:8080',endpoint:'/api/state'},comicverse:{baseUrl:'',endpoint:'/api/health'}}});
+const emptyDB=()=>({startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],portfolio:[],integrations:{shubhlabh:{baseUrl:'http://192.168.1.58:8080',endpoint:'/api/state'},comicverse:{baseUrl:'',endpoint:'/api/health'}}});
 let db=emptyDB(),serverReady=false,saveTimer=null,currentPage='dashboard';
 const $=id=>document.getElementById(id), today=()=>new Date().toISOString().slice(0,10), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0}), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), uid=()=>Date.now()*1000+Math.floor(Math.random()*1000);
 function showLogin(message=''){const overlay=$('loginOverlay');overlay.style.display='flex';$('loginError').textContent=message;$('loginForm').reset();$('loginUser').focus()}
@@ -184,7 +184,7 @@ function save(){
  localStorage.setItem(KEY,JSON.stringify(db));
  render();
  if(serverReady){
-  const legacy={...db,startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[]};
+  const legacy={...db,startups:[],transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],portfolio:[]};
   clearTimeout(saveTimer);
   saveTimer=setTimeout(async()=>{try{await api('/api/state',{method:'PUT',body:JSON.stringify(legacy)});toast('Saved to Venture One tables and workspace database')}catch(err){toast('Server save failed: '+err.message)}},250);
  } else {toast('Saved locally; waiting for backend')}
@@ -192,7 +192,7 @@ function save(){
 async function loadTableData(){
  const [startups,tasks,finance,leads,members,items,campaigns,documents,socialAccounts,portfolio,integrations]=await Promise.all([
   api('/api/startups'),api('/api/tasks'),api('/api/finance/entries'),api('/api/leads'),
-  api('/api/members'),api('/api/items'),api('/api/campaigns'),api('/api/documents'),api('/api/social-accounts')
+  api('/api/members'),api('/api/items'),api('/api/campaigns'),api('/api/documents'),api('/api/social-accounts'),api('/api/portfolio'),api('/api/integrations')
  ]);
  db.startups=startups.map(x=>({...x,id:Number(x.id),desc:x.description||'',created:x.created||''}));
  db.tasks=tasks.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),done:!!x.done}));
@@ -467,9 +467,9 @@ function renderShopSnapshot(){
  metrics.innerHTML=metric('Total sales',money(snap.totalSales))+metric('Recorded expenses',money(snap.totalExpenses))+metric('Products',snap.productCount)+metric('Customer outstanding',money(snap.customerOutstanding))+metric('Invoices',snap.invoiceCount)+metric('Low stock',snap.lowStockCount);
 }
 
-function saveConnectors(){normalizeDB();db.integrations.shubhlabh={baseUrl:$('shBase').value.trim().replace(/\/+$/,''),endpoint:$('shEndpoint').value.trim()||'/api/dashboard'};db.integrations.comicverse={baseUrl:$('cvBase').value.trim().replace(/\/+$/,''),endpoint:$('cvEndpoint').value.trim()||'/api/health'};save();toast('Connector settings saved')}
+async function saveConnectors(){normalizeDB();db.integrations.shubhlabh={...db.integrations.shubhlabh,baseUrl:$('shBase').value.trim().replace(/\/+$/,''),endpoint:$('shEndpoint').value.trim()||'/api/dashboard'};db.integrations.comicverse={...db.integrations.comicverse,baseUrl:$('cvBase').value.trim().replace(/\/+$/,''),endpoint:$('cvEndpoint').value.trim()||'/api/health'};try{for(const [key,c] of Object.entries({shubhlabh:db.integrations.shubhlabh,comicverse:db.integrations.comicverse})){await api('/api/integrations',{method:'POST',body:JSON.stringify({integrationKey:key,provider:key,status:c.status||'configured',config:c})})}save();toast('Connector settings saved to integrations table')}catch(err){toast('Connector save failed: '+err.message)}}
 function renderConnectors(){if(!$('shBase'))return;normalizeDB();$('shBase').value=db.integrations.shubhlabh.baseUrl;$('shEndpoint').value=db.integrations.shubhlabh.endpoint;$('cvBase').value=db.integrations.comicverse.baseUrl;$('cvEndpoint').value=db.integrations.comicverse.endpoint;renderShopSnapshot()}
-async function probeConnector(which){saveConnectors();let c=db.integrations[which],box=$(which==='shubhlabh'?'shStatus':'cvStatus');if(!c.baseUrl){box.textContent='Please enter a base URL first.';return}box.textContent='Checking endpoint through Venture One backend…';try{let q=await api('/api/connectors/'+which+'/probe',{method:'POST',body:JSON.stringify({baseUrl:c.baseUrl,endpoint:c.endpoint})});if(q.reachable){box.textContent='Reachable · '+q.url+' · '+(q.message||'OK');box.className='notice positive'}else{box.textContent='Not reachable · '+(q.url||'')+' · '+(q.message||'Check settings');box.className='notice negative'}}catch(err){box.textContent='Probe failed: '+err.message;box.className='notice negative'}}
+async async function probeConnector(which){await saveConnectors();let c=db.integrations[which],box=$(which==='shubhlabh'?'shStatus':'cvStatus');if(!c.baseUrl){box.textContent='Please enter a base URL first.';return}box.textContent='Checking endpoint through Venture One backend…';try{let q=await api('/api/connectors/'+which+'/probe',{method:'POST',body:JSON.stringify({baseUrl:c.baseUrl,endpoint:c.endpoint})});if(q.reachable){box.textContent='Reachable · '+q.url+' · '+(q.message||'OK');box.className='notice positive'}else{box.textContent='Not reachable · '+(q.url||'')+' · '+(q.message||'Check settings');box.className='notice negative'}}catch(err){box.textContent='Probe failed: '+err.message;box.className='notice negative'}}
 function leadsCount(ids){return db.leads.filter(x=>ids.includes(x.startupId)).length}
 function startupCard(s){let z=calc([s.id]);return `<div class="card startup-card"><div style="display:flex;justify-content:space-between;gap:8px"><span class="pill">${esc(s.stage)}</span><span class="meta">${esc(s.industry)}</span></div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.desc||'No description added')}</div><div class="stats"><div><small class="muted">Recorded revenue</small><b class="positive">${money(z.income)}</b></div><div><small class="muted">Recorded expenses</small><b>${money(z.expense)}</b></div></div><div class="actions"><button class="btn secondary small" onclick="selectStartup(${s.id})">Open workspace</button><button class="btn secondary small" onclick="openAppBusinessDashboardById(${s.id})">App analytics</button><button class="btn ghost small" onclick="openAppRevenueById(${s.id})">Revenue intelligence</button><button class="btn ghost small" onclick="editStartup(${s.id})">Edit</button><button class="btn danger small" onclick="deleteStartup(${s.id})">Delete</button></div></div>`}
 function selectStartup(id){$('workspaceFilter').dataset.selected=String(id);$('workspaceFilter').value=String(id);go('dashboard')}
