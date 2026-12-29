@@ -1,0 +1,88 @@
+package in.ventureone;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/analytics/business")
+@CrossOrigin(origins="*")
+public class BusinessAnalyticsController {
+  private final JdbcTemplate jdbc;
+  public BusinessAnalyticsController(JdbcTemplate jdbc){this.jdbc=jdbc;}
+
+  @GetMapping("/overview")
+  public Map<String,Object> overview(@RequestParam(required=false) Long startupId){
+    String scope=startupId==null?"":String.valueOf(startupId);
+    List<Map<String,Object>> financial=jdbc.queryForList("""
+      SELECT currency,
+        COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('income','revenue')),0) AS income,
+        COALESCE(SUM(amount) FILTER (WHERE lower(entry_type) IN ('expense','cost')),0) AS expenses,
+        COUNT(*) AS entry_count
+      FROM venture_finance_entries
+      WHERE (?='' OR startup_id=?::bigint)
+      GROUP BY currency ORDER BY currency
+      """,scope,scope);
+    List<Map<String,Object>> startups=jdbc.queryForList("""
+      SELECT s.id,s.name,s.industry,s.stage,
+        COALESCE(f.income,0) AS income,COALESCE(f.expenses,0) AS expenses,
+        COALESCE(f.entry_count,0) AS finance_entries,
+        COALESCE(t.total_tasks,0) AS total_tasks,COALESCE(t.completed_tasks,0) AS completed_tasks,
+        COALESCE(l.lead_count,0) AS lead_count,COALESCE(l.pipeline_value,0) AS pipeline_value,
+        COALESCE(m.member_count,0) AS member_count,
+        COALESCE(i.item_count,0) AS item_count,COALESCE(i.low_stock_count,0) AS low_stock_count,
+        COALESCE(c.campaign_count,0) AS campaign_count,COALESCE(c.campaign_budget,0) AS campaign_budget,
+        COALESCE(p.invested,0) AS invested,COALESCE(p.valuation,0) AS valuation
+      FROM venture_startups s
+      LEFT JOIN LATERAL (
+        SELECT SUM(amount) FILTER (WHERE lower(entry_type) IN ('income','revenue')) income,
+               SUM(amount) FILTER (WHERE lower(entry_type) IN ('expense','cost')) expenses,COUNT(*) entry_count
+        FROM venture_finance_entries WHERE startup_id=s.id
+      ) f ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) total_tasks,COUNT(*) FILTER (WHERE lower(status) IN ('done','completed')) completed_tasks
+        FROM venture_tasks WHERE startup_id=s.id
+      ) t ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) lead_count,SUM(potential_value) FILTER (WHERE lower(status) NOT IN ('won','lost')) pipeline_value
+        FROM venture_leads WHERE startup_id=s.id
+      ) l ON true
+      LEFT JOIN LATERAL (SELECT COUNT(*) member_count FROM venture_members WHERE startup_id=s.id) m ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) item_count,COUNT(*) FILTER (WHERE quantity<=COALESCE(NULLIF(metadata->>'reorder','')::numeric,0)) low_stock_count
+        FROM venture_items WHERE startup_id=s.id
+      ) i ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) campaign_count,SUM(budget) campaign_budget FROM venture_campaigns WHERE startup_id=s.id
+      ) c ON true
+      LEFT JOIN LATERAL (
+        SELECT SUM(invested_amount) invested,SUM(current_valuation) valuation FROM venture_portfolio
+        WHERE status NOT IN ('exited','closed')
+      ) p ON true
+      WHERE (?='' OR s.id=?::bigint)
+      ORDER BY s.id
+      """,scope,scope);
+    List<Map<String,Object>> taskStatus=jdbc.queryForList("""
+      SELECT COALESCE(status,'unknown') AS status,COUNT(*) AS count
+      FROM venture_tasks WHERE (?='' OR startup_id=?::bigint)
+      GROUP BY status ORDER BY status
+      """,scope,scope);
+    List<Map<String,Object>> leadStatus=jdbc.queryForList("""
+      SELECT COALESCE(status,'unknown') AS status,COUNT(*) AS count,
+        COALESCE(SUM(potential_value),0) AS potential_value
+      FROM venture_leads WHERE (?='' OR startup_id=?::bigint)
+      GROUP BY status ORDER BY status
+      """,scope,scope);
+    List<Map<String,Object>> inventory=jdbc.queryForList("""
+      SELECT currency,COUNT(*) AS sku_count,
+        COALESCE(SUM(quantity*unit_price),0) AS stock_value,
+        COUNT(*) FILTER (WHERE quantity<=COALESCE(NULLIF(metadata->>'reorder','')::numeric,0)) AS low_stock_count
+      FROM venture_items WHERE (?='' OR startup_id=?::bigint)
+      GROUP BY currency ORDER BY currency
+      """,scope,scope);
+    return Map.of("scope",startupId==null?"all":startupId,"financialByCurrency",financial,
+      "startupPerformance",startups,"taskStatus",taskStatus,"leadStatus",leadStatus,
+      "inventoryByCurrency",inventory,"generatedAt",java.time.Instant.now().toString(),
+      "currency_note","Amounts are grouped by currency and are never added across currencies.");
+  }
+}
