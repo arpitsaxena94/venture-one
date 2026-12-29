@@ -290,6 +290,9 @@ public class BusinessRecordsController {
               jsonb_build_object('followers',COALESCE(NULLIF(?, '')::numeric,0),
                 'reach',COALESCE(NULLIF(?, '')::numeric,0),'engagement',COALESCE(NULLIF(?, '')::numeric,0),
                 'revenue',COALESCE(NULLIF(?, '')::numeric,0),'expense',COALESCE(NULLIF(?, '')::numeric,0)))
+            ON CONFLICT(id) DO UPDATE SET platform=EXCLUDED.platform,account_name=EXCLUDED.account_name,
+              account_url=EXCLUDED.account_url,status=EXCLUDED.status,startup_id=EXCLUDED.startup_id,
+              metadata=EXCLUDED.metadata,updated_at=now()
             """,str(body.get("id")),str(body.get("platform")),str(body.get("name")),str(body.get("url")),
             str(body.get("status")),str(body.get("startupId")),str(body.get("followers")),str(body.get("reach")),
             str(body.get("engagement")),str(body.get("revenue")),str(body.get("expense")));
