@@ -81,6 +81,18 @@ public class BusinessAnalyticsController {
         AND (?='' OR f.entry_date>=NULLIF(?, '')::date) AND (?='' OR f.entry_date<=NULLIF(?, '')::date)
       GROUP BY s.id,s.name,f.currency ORDER BY s.name,f.currency
       """,scope,scope,from,from,to,to);
+    List<Map<String,Object>> startupFinancialComparison=jdbc.queryForList("""
+      SELECT s.id AS startup_id,s.name AS startup_name,f.currency,
+        COALESCE(SUM(f.amount) FILTER (WHERE lower(f.entry_type) IN ('income','revenue')),0) AS income,
+        COALESCE(SUM(f.amount) FILTER (WHERE lower(f.entry_type) IN ('expense','cost')),0) AS expenses,
+        COUNT(f.id) AS entry_count
+      FROM venture_startups s
+      LEFT JOIN venture_finance_entries f ON f.startup_id=s.id
+        AND (?='' OR f.entry_date>=NULLIF(?, '')::date)
+        AND (?='' OR f.entry_date<=NULLIF(?, '')::date)
+      WHERE (?='' OR s.id=NULLIF(?, '')::bigint)
+      GROUP BY s.id,s.name,f.currency ORDER BY s.name,f.currency NULLS LAST
+      """,from,from,to,to,scope,scope);
     List<Map<String,Object>> campaignsByCurrency=jdbc.queryForList("""
       SELECT currency,COUNT(*) AS campaign_count,COALESCE(SUM(budget),0) AS budget
       FROM venture_campaigns WHERE (?='' OR startup_id=NULLIF(?, '')::bigint)
@@ -130,6 +142,7 @@ public class BusinessAnalyticsController {
       Map.entry("monthlyFinance",monthlyFinance),
       Map.entry("startupPerformance",startups),
       Map.entry("financeByStartupCurrency",financeByStartupCurrency),
+      Map.entry("startupFinancialComparison",startupFinancialComparison),
       Map.entry("portfolioByCurrency",portfolioByCurrency),
       Map.entry("campaignsByCurrency",campaignsByCurrency),
       Map.entry("taskStatus",taskStatus),
