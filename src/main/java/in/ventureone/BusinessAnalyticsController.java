@@ -59,6 +59,7 @@ public class BusinessAnalyticsController {
       ) i ON true
       LEFT JOIN LATERAL (
         SELECT COUNT(*) campaign_count FROM venture_campaigns WHERE startup_id=s.id
+          AND (?='' OR starts_on>=NULLIF(?, '')::date) AND (?='' OR starts_on<=NULLIF(?, '')::date)
       ) c ON true
       LEFT JOIN LATERAL (SELECT COUNT(*) document_count FROM venture_documents WHERE startup_id=s.id) d ON true
       LEFT JOIN LATERAL (
@@ -69,7 +70,7 @@ public class BusinessAnalyticsController {
       ) sa ON true
       WHERE (?='' OR s.id=NULLIF(?, '')::bigint)
       ORDER BY s.id
-      """,scope,scope);
+      """,scope,scope,from,from,to,to);
     List<Map<String,Object>> financeByStartupCurrency=jdbc.queryForList("""
       SELECT s.id AS startup_id,s.name AS startup_name,f.currency,
         COALESCE(SUM(f.amount) FILTER (WHERE lower(f.entry_type) IN ('income','revenue')),0) AS income,
