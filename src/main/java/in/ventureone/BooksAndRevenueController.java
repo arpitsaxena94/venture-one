@@ -72,7 +72,7 @@ public class BooksAndRevenueController {
         String checksum=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         List<Map<String,String>> rows=parseDelimited(new String(bytes,StandardCharsets.UTF_8));
         if(rows.isEmpty()) return ResponseEntity.badRequest().body(Map.of("error","No data rows found in report"));
-        Long existing=jdbc.queryForObject("SELECT id FROM books_report_imports WHERE checksum_sha256=? LIMIT 1",Long.class,checksum);
+        Long existing=jdbc.queryForObject("SELECT id FROM books_report_imports WHERE report_type=? AND checksum_sha256=? LIMIT 1",Long.class,reportType,checksum);
         if(existing!=null) return ResponseEntity.ok(Map.of("status","duplicate","import_id",existing,"inserted",0,"duplicates_skipped",rows.size()));
         long importId=jdbc.queryForObject("""
           INSERT INTO books_report_imports(report_type,file_name,checksum_sha256,row_count,inserted_count,status)
@@ -181,7 +181,7 @@ public class BooksAndRevenueController {
         INSERT INTO venture_revenue_events(source_app,provider,provider_event_id,event_type,order_id,payment_id,
           product_id,amount_minor,currency,status,occurred_at,payload,revenue_stream)
         VALUES(?,?,?,?,?,?,?,?,?,?,?::timestamptz,?::jsonb,?)
-        ON CONFLICT(source_app,provider,provider_event_id) DO NOTHING
+        ON CONFLICT(provider,provider_event_id) DO NOTHING
         """,body.get("sourceApp"),body.get("provider"),body.get("providerEventId"),body.get("eventType"),
           body.get("orderId"),body.get("paymentId"),body.get("productId"),body.get("amountMinor"),body.get("currency"),
           body.get("status"),body.get("occurredAt"),payload,body.getOrDefault("revenueStream","other"));
