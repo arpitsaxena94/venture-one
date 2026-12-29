@@ -100,10 +100,18 @@ public class BusinessAnalyticsController {
       FROM venture_items WHERE (?='' OR startup_id=?::bigint)
       GROUP BY currency ORDER BY currency
       """,scope,scope);
-    return Map.of("scope",startupId==null?"all":startupId,"financialByCurrency",financial,
-      "startupPerformance",startups,"financeByStartupCurrency",financeByStartupCurrency,
-      "portfolioByCurrency",portfolioByCurrency,"campaignsByCurrency",campaignsByCurrency,"taskStatus",taskStatus,"leadStatus",leadStatus,
-      "inventoryByCurrency",inventory,"generatedAt",java.time.Instant.now().toString(),
-      "currency_note","Amounts are grouped by currency and are never added across currencies.");
+    return Map.ofEntries(
+      Map.entry("scope",startupId==null?"all":startupId),
+      Map.entry("financialByCurrency",financial),
+      Map.entry("startupPerformance",startups),
+      Map.entry("financeByStartupCurrency",financeByStartupCurrency),
+      Map.entry("portfolioByCurrency",portfolioByCurrency),
+      Map.entry("campaignsByCurrency",campaignsByCurrency),
+      Map.entry("taskStatus",taskStatus),
+      Map.entry("leadStatus",leadStatus),
+      Map.entry("inventoryByCurrency",inventory),
+      Map.entry("generatedAt",java.time.Instant.now().toString()),
+      Map.entry("currency_note","Amounts are grouped by currency and are never added across currencies.")
+    );
   }
 }
