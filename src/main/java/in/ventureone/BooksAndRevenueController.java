@@ -72,8 +72,8 @@ public class BooksAndRevenueController {
         String checksum=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         List<Map<String,String>> rows=parseDelimited(new String(bytes,StandardCharsets.UTF_8));
         if(rows.isEmpty()) return ResponseEntity.badRequest().body(Map.of("error","No data rows found in report"));
-        Long existing=jdbc.queryForObject("SELECT id FROM books_report_imports WHERE report_type=? AND checksum_sha256=? LIMIT 1",Long.class,reportType,checksum);
-        if(existing!=null) return ResponseEntity.ok(Map.of("status","duplicate","import_id",existing,"inserted",0,"duplicates_skipped",rows.size()));
+        List<Long> existingRows=jdbc.query("SELECT id FROM books_report_imports WHERE report_type=? AND checksum_sha256=? LIMIT 1",(rs,n)->rs.getLong(1),reportType,checksum);
+        if(!existingRows.isEmpty()) return ResponseEntity.ok(Map.of("status","duplicate","import_id",existingRows.get(0),"inserted",0,"duplicates_skipped",rows.size()));
         long importId=jdbc.queryForObject("""
           INSERT INTO books_report_imports(report_type,file_name,checksum_sha256,row_count,inserted_count,status)
           VALUES(?,?,?,?,0,'processing') RETURNING id
