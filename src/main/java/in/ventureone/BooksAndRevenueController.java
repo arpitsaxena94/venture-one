@@ -1,8 +1,6 @@
 package in.ventureone;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -62,33 +60,4 @@ public class BooksAndRevenueController {
             "google_ad_manager_reporting_ready",false,"unity_ads_reporting_ready",false,"applovin_max_reporting_ready",false),
           "reconciliation_note","Only events received and verified by the backend are included. Missing provider feeds are not treated as zero.");
     }
-
-    @GetMapping("/integrations/revenue/summary")
-    public List<Map<String,Object>> revenueSummary() {
-      return jdbc.queryForList("""
-        SELECT source_app,provider,status,COUNT(*) AS transaction_count,currency,
-          SUM(amount_minor) AS amount_minor
-        FROM venture_revenue_events GROUP BY source_app,provider,status,currency
-        ORDER BY source_app,provider,status,currency
-        """);
-    }
-
-    @PostMapping("/integrations/revenue/events")
-    public ResponseEntity<?> ingestRevenueEvent(@RequestBody Map<String,Object> body) throws Exception {
-      for(String key:List.of("sourceApp","provider","providerEventId","eventType","currency","status"))
-        if(body.get(key)==null||body.get(key).toString().isBlank())
-          return ResponseEntity.badRequest().body(Map.of("error",key+" is required"));
-      String payload=mapper.writeValueAsString(body.getOrDefault("payload",body));
-      int n=jdbc.update("""
-        INSERT INTO venture_revenue_events(source_app,provider,provider_event_id,event_type,order_id,payment_id,
-          product_id,amount_minor,currency,status,occurred_at,payload,revenue_stream)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?::timestamptz,?::jsonb,?)
-        ON CONFLICT(provider,provider_event_id) DO NOTHING
-        """,body.get("sourceApp"),body.get("provider"),body.get("providerEventId"),body.get("eventType"),
-          body.get("orderId"),body.get("paymentId"),body.get("productId"),body.get("amountMinor"),body.get("currency"),
-          body.get("status"),body.get("occurredAt"),payload,body.getOrDefault("revenueStream","other"));
-      return ResponseEntity.status(n==0?HttpStatus.OK:HttpStatus.CREATED).body(Map.of("accepted",true,"duplicate",n==0));
-    }
-
-
 }
