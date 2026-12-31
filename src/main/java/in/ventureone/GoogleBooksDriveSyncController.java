@@ -20,10 +20,10 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/books/reports")
 public class GoogleBooksDriveSyncController {
-    private final GooglePlayBooksReportingController reports;
+    private final BooksAndRevenueController reports;
     private final byte[] expectedKey;
 
-    public GoogleBooksDriveSyncController(GooglePlayBooksReportingController reports,
+    public GoogleBooksDriveSyncController(BooksAndRevenueController reports,
             @Value("${BOOKS_DRIVE_SYNC_KEY:}") String key) {
         this.reports = reports;
         this.expectedKey = key == null ? new byte[0] : key.getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -50,7 +50,12 @@ public class GoogleBooksDriveSyncController {
             String type = payload.reportType() == null ? "transactions" : payload.reportType();
             LocalDate start = payload.reportStart() == null || payload.reportStart().isBlank() ? null : LocalDate.parse(payload.reportStart());
             LocalDate end = payload.reportEndExclusive() == null || payload.reportEndExclusive().isBlank() ? null : LocalDate.parse(payload.reportEndExclusive());
-            return reports.importReport(file, type, start, end);
+            Object result = reports.importBooks(file, type, start == null ? null : start.toString(), end == null ? null : end.toString()).getBody();
+            if (result instanceof Map<?,?> map) {
+                @SuppressWarnings("unchecked") Map<String,Object> response = (Map<String,Object>) map;
+                return response;
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Books report import did not return a valid result.");
         } catch (ResponseStatusException ex) { throw ex; }
         catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid report payload or date: " + ex.getMessage());
