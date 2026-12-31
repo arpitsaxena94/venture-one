@@ -36,7 +36,7 @@ public class BooksAndRevenueController {
           WHERE occurred_at >= ? AND occurred_at < (?::date + INTERVAL '1 day')
             AND (?='' OR source_app=?)
           GROUP BY revenue_stream,currency ORDER BY revenue_stream,currency
-          """,Timestamp.valueOf(start.atStartOfDay()),Date.valueOf(end),app,app);
+          """,Timestamp.valueOf(start.atStartOfDay()),java.sql.Date.valueOf(end),app,app);
         List<Map<String,Object>> providers=jdbc.queryForList("""
           SELECT source_app,provider,revenue_stream,currency,COUNT(*) AS event_count,
             COALESCE(SUM(CASE WHEN lower(status) IN ('paid','captured','succeeded','earned','completed') THEN COALESCE(amount_minor,0)
@@ -44,7 +44,7 @@ public class BooksAndRevenueController {
           FROM venture_revenue_events WHERE occurred_at >= ? AND occurred_at < (?::date + INTERVAL '1 day')
             AND (?='' OR source_app=?) GROUP BY source_app,provider,revenue_stream,currency
           ORDER BY source_app,provider,currency
-          """,Timestamp.valueOf(start.atStartOfDay()),Date.valueOf(end),app,app);
+          """,Timestamp.valueOf(start.atStartOfDay()),java.sql.Date.valueOf(end),app,app);
         List<Map<String,Object>> daily=jdbc.queryForList("""
           SELECT to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS day,revenue_stream,currency,
             COALESCE(SUM(CASE WHEN lower(status) IN ('paid','captured','succeeded','earned','completed') THEN COALESCE(amount_minor,0)
@@ -52,7 +52,7 @@ public class BooksAndRevenueController {
             COUNT(*) AS event_count
           FROM venture_revenue_events WHERE occurred_at >= ? AND occurred_at < (?::date + INTERVAL '1 day')
             AND (?='' OR source_app=?) GROUP BY 1,2,3 ORDER BY 1
-          """,Timestamp.valueOf(start.atStartOfDay()),Date.valueOf(end),app,app);
+          """,Timestamp.valueOf(start.atStartOfDay()),java.sql.Date.valueOf(end),app,app);
         Long noTime=jdbc.queryForObject("SELECT COUNT(*) FROM venture_revenue_events WHERE occurred_at IS NULL AND (?='' OR source_app=?)",Long.class,app,app);
         return Map.of("start_date",start.toString(),"end_date",end.toString(),"source_app_filter",app,
           "totals",totals,"provider_breakdown",providers,"daily_trend",daily,
