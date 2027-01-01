@@ -170,28 +170,28 @@ function save(){
  localStorage.setItem(KEY,JSON.stringify(db));
  render();
  if(serverReady){
-  const legacy={...db,transactions:[],tasks:[],leads:[],members:[],items:[],campaigns:[],documents:[],socialAccounts:[],portfolio:[],integrations:{lastShopSnapshot:db.integrations.lastShopSnapshot,lastShopSync:db.integrations.lastShopSync}};
+  const legacy={...db};
   clearTimeout(saveTimer);
   saveTimer=setTimeout(async()=>{try{await api('/api/state',{method:'PUT',body:JSON.stringify(legacy)});toast('Saved to Venture One tables and workspace database')}catch(err){toast('Server save failed: '+err.message)}},250);
  } else {toast('Saved locally; waiting for backend')}
 }
 async function loadTableData(){
- const optionalList=path=>api(path).catch(()=>[]);
+ const optionalList=path=>api(path).catch(()=>null);
  const [startups,tasks,finance,leads,members,items,campaigns,documents,socialAccounts,portfolio,integrations]=await Promise.all([
   optionalList('/api/startups'),optionalList('/api/tasks'),optionalList('/api/finance/entries'),optionalList('/api/leads'),
   optionalList('/api/members'),optionalList('/api/items'),optionalList('/api/campaigns'),optionalList('/api/documents'),optionalList('/api/social-accounts'),optionalList('/api/portfolio'),optionalList('/api/integrations')
  ]);
- db.startups=startups.map(x=>({...x,id:Number(x.id),desc:x.description||'',created:x.created||''}));
- db.tasks=tasks.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),done:!!x.done}));
- db.transactions=finance.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),type:x.type,category:x.category||'',amount:Number(x.amount||0),date:String(x.date||'').slice(0,10),ref:x.reference||''}));
- db.leads=leads.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),stage:x.status||'New',value:Number(x.value||0)}));
- db.members=members.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),salary:Number(x.salary||0)}));
- db.items=items.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),qty:Number(x.qty||0),cost:Number(x.cost||0),reorder:Number(x.reorder||0)}));
- db.campaigns=campaigns.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),budget:Number(x.budget||0),leads:Number(x.leads||0)}));
- db.documents=documents.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId)}));
- db.socialAccounts=socialAccounts.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),followers:Number(x.followers||0),reach:Number(x.reach||0),engagement:Number(x.engagement||0),revenue:Number(x.revenue||0),expense:Number(x.expense||0)}));
-  db.portfolio=portfolio.map(x=>({...x,id:Number(x.id),ownershipPercent:Number(x.ownershipPercent||0),investedAmount:Number(x.investedAmount||0),currentValuation:Number(x.currentValuation||0)}));
-  integrations.forEach(x=>{db.integrations[x.integrationKey]={...(x.config||{}),status:x.status,provider:x.provider}});
+ if(startups)db.startups=startups.map(x=>({...x,id:Number(x.id),desc:x.description||'',created:x.created||''}));
+ if(tasks)db.tasks=tasks.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),done:!!x.done}));
+ if(finance)db.transactions=finance.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),type:x.type,category:x.category||'',amount:Number(x.amount||0),date:String(x.date||'').slice(0,10),ref:x.reference||''}));
+ if(leads)db.leads=leads.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),stage:x.status||'New',value:Number(x.value||0)}));
+ if(members)db.members=members.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),salary:Number(x.salary||0)}));
+ if(items)db.items=items.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),qty:Number(x.qty||0),cost:Number(x.cost||0),reorder:Number(x.reorder||0)}));
+ if(campaigns)db.campaigns=campaigns.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),budget:Number(x.budget||0),leads:Number(x.leads||0)}));
+ if(documents)db.documents=documents.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId)}));
+ if(socialAccounts)db.socialAccounts=socialAccounts.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),followers:Number(x.followers||0),reach:Number(x.reach||0),engagement:Number(x.engagement||0),revenue:Number(x.revenue||0),expense:Number(x.expense||0)}));
+  if(portfolio)db.portfolio=portfolio.map(x=>({...x,id:Number(x.id),ownershipPercent:Number(x.ownershipPercent||0),investedAmount:Number(x.investedAmount||0),currentValuation:Number(x.currentValuation||0)}));
+  if(integrations)integrations.forEach(x=>{db.integrations[x.integrationKey]={...(x.config||{}),status:x.status,provider:x.provider}});
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),2200)}
 function activeIds(){let v=$('workspaceFilter').value;return v==='all'?db.startups.map(s=>s.id):db.startups.filter(s=>String(s.id)===v).map(s=>s.id)}
