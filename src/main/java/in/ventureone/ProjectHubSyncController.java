@@ -3,6 +3,7 @@ package in.ventureone;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.PostConstruct;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,77 @@ public class ProjectHubSyncController {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.syncKey = syncKey == null ? "" : syncKey;
+    }
+
+    @PostConstruct
+    public void initialisePortfolioStore() {
+        jdbc.execute("""
+            CREATE TABLE IF NOT EXISTS venture_projecthub_projects (
+                projecthub_project_id VARCHAR(120) PRIMARY KEY,
+                name VARCHAR(200) NOT NULL,
+                status VARCHAR(40) NOT NULL,
+                progress INTEGER NOT NULL CHECK (progress BETWEEN 0 AND 100),
+                github_url TEXT,
+                payload JSONB NOT NULL,
+                synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """);
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_venture_projecthub_projects_status ON venture_projecthub_projects(status)");
+        String payload = """
+            {
+              "source":"ProjectHub",
+              "category":"Game / Software",
+              "description":"Dimension Shift web game. Render staging web launch is live; Windows EXE and Android APK packaging remain in progress.",
+              "health":"on_track",
+              "priority":"high",
+              "live_url":"https://dimension-game-staging.onrender.com",
+              "staging_url":"https://dimension-game-staging.onrender.com",
+              "staging_status":"live",
+              "github_repo_full_name":"arpitsaxena94/dimension_game",
+              "github_url":"https://github.com/arpitsaxena94/dimension_game",
+              "branch":"feature/dimension-shift-complete-v1",
+              "launch_date":"2027-01-01",
+              "stats":{"tasks_total":10,"tasks_done":4,"tasks_open":6,"milestones_total":6,"milestones_completed":1,"activity_events":4,"daily_reports":1},
+              "tasks":[
+                {"title":"Audit source & dependencies","status":"done","priority":"high"},
+                {"title":"Build Android APK release","status":"in_progress","priority":"high"},
+                {"title":"Build Windows EXE installer","status":"in_progress","priority":"high"},
+                {"title":"Game business & monetisation launch plan","status":"in_progress","priority":"high"},
+                {"title":"Integrate Portal Themes purchase and apply flow","status":"done","priority":"high","due_date":"2027-01-01"},
+                {"title":"Launch Dimension Shift web game on Render staging","status":"done","priority":"high","due_date":"2027-01-01"},
+                {"title":"Modernise UI/UX","status":"in_progress","priority":"high"},
+                {"title":"QA, package & release","status":"in_progress","priority":"high"},
+                {"title":"Reposition Quick Controls and Dimensional Encounters below Discovery Logs","status":"done","priority":"medium","due_date":"2027-01-01"},
+                {"title":"Validate monetisation & Venture One setup","status":"todo","priority":"medium"}
+              ],
+              "milestones":[
+                {"title":"Dimension Shift — Web Launch","status":"completed","due_date":"2027-01-01"},
+                {"title":"Source audit complete","status":"upcoming"},
+                {"title":"Modern desktop UX ready","status":"upcoming"},
+                {"title":"Windows installer QA passed","status":"upcoming"},
+                {"title":"Monetisation readiness","status":"upcoming"},
+                {"title":"Version 1.0.0 — Playable Game & Store Release","status":"upcoming"}
+              ],
+              "daily_report":{"date":"2027-01-01","title":"Dimension Shift — Web Launch Report","summary":"Dimension Shift web game launched on Render staging. Desktop and Android packages remain open."},
+              "activity":[
+                {"type":"project_launched","label":"Dimension Shift web launch","date":"2027-01-01"},
+                {"type":"portal_themes_completed","label":"Portal Themes purchase and apply flow","date":"2027-01-01"},
+                {"type":"layout_updated","label":"Discovery Logs layout updated","date":"2027-01-01"}
+              ],
+              "release_note":"Razorpay is test-mode only; no live payment or production-domain launch is claimed."
+            }
+            """;
+        jdbc.update("""
+            INSERT INTO venture_projecthub_projects
+              (projecthub_project_id,name,status,progress,github_url,payload,synced_at)
+            VALUES (?,?,?,?,?,CAST(? AS jsonb),?)
+            ON CONFLICT (projecthub_project_id) DO UPDATE SET
+              name=EXCLUDED.name,status=EXCLUDED.status,progress=EXCLUDED.progress,
+              github_url=EXCLUDED.github_url,payload=EXCLUDED.payload,synced_at=EXCLUDED.synced_at
+            """,
+            "17603c34-cef2-4333-bbc1-0c3a71e64051","Dimension Shift","active",35,
+            "https://github.com/arpitsaxena94/dimension_game",payload,
+            java.sql.Timestamp.from(Instant.parse("2027-01-01T16:38:39Z")));
     }
 
     @PostMapping("/sync")
