@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -35,8 +36,8 @@ public class PortfolioCrudController {
     }
 
     @GetMapping("/startups")
-    public List<Map<String, Object>> startups() {
-        JsonNode payload = readWorkspace();
+    public List<Map<String, Object>> startups(Authentication authentication) {
+        JsonNode payload = readWorkspace(accountKey(authentication));
         JsonNode records = payload.path("startups");
         List<Map<String, Object>> result = new ArrayList<>();
         if (records.isArray()) {
@@ -52,11 +53,11 @@ public class PortfolioCrudController {
     }
 
     @PostMapping("/startups")
-    public ResponseEntity<?> createStartup(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> createStartup(Authentication authentication, @RequestBody Map<String, Object> body) {
         if (blank(body.get("name")) || body.get("id") == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Startup id and name are required"));
         }
-        ArrayNode records = startupArray();
+        ArrayNode records = startupArray(accountKey(authentication));
         ObjectNode incoming = mapper.valueToTree(body);
         boolean replaced = false;
         for (int i = 0; i < records.size(); i++) {
@@ -67,19 +68,19 @@ public class PortfolioCrudController {
             }
         }
         if (!replaced) records.add(incoming);
-        saveWorkspace(records);
+        saveWorkspace(accountKey(authentication), records);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved", true, "id", number(body.get("id"))));
     }
 
     @PutMapping("/startups/{id}")
-    public ResponseEntity<?> updateStartup(@PathVariable long id, @RequestBody Map<String, Object> body) {
-        ArrayNode records = startupArray();
+    public ResponseEntity<?> updateStartup(Authentication authentication, @PathVariable long id, @RequestBody Map<String, Object> body) {
+        ArrayNode records = startupArray(accountKey(authentication));
         for (int i = 0; i < records.size(); i++) {
             if (records.get(i).path("id").asLong(Long.MIN_VALUE) == id) {
                 ObjectNode updated = mapper.valueToTree(body);
                 updated.put("id", id);
                 records.set(i, updated);
-                saveWorkspace(records);
+                saveWorkspace(accountKey(authentication), records);
                 return ResponseEntity.ok(Map.of("saved", true));
             }
         }
@@ -87,17 +88,22 @@ public class PortfolioCrudController {
     }
 
     @DeleteMapping("/startups/{id}")
-    public ResponseEntity<?> deleteStartup(@PathVariable long id) {
-        ArrayNode records = startupArray();
+    public ResponseEntity<?> deleteStartup(Authentication authentication, @PathVariable long id) {
+        ArrayNode records = startupArray(accountKey(authentication));
         for (int i = records.size() - 1; i >= 0; i--) {
             if (records.get(i).path("id").asLong(Long.MIN_VALUE) == id) records.remove(i);
         }
-        saveWorkspace(records);
+        saveWorkspace(accountKey(authentication), records);
         return ResponseEntity.ok(Map.of("deleted", true));
     }
 
-    private JsonNode readWorkspace() {
-        AppState state = stateRepository.findById("main").orElse(null);
+    private String accountKey(Authentication authentication) {
+        if (authentication == null || blank(authentication.getName())) throw new IllegalStateException("Authenticated account is required");
+        return authentication.getName().trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private JsonNode readWorkspace(String accountKey) {
+        AppState state = stateRepository.findById(accountKey).orElse(null);
         if (state == null || blank(state.getPayload())) return mapper.createObjectNode();
         try {
             JsonNode payload = mapper.readTree(state.getPayload());
@@ -107,13 +113,13 @@ public class PortfolioCrudController {
         }
     }
 
-    private ArrayNode startupArray() {
-        JsonNode existing = readWorkspace().path("startups");
+    private ArrayNode startupArray(String accountKey) {
+        JsonNode existing = readWorkspace(accountKey).path("startups");
         return existing.isArray() ? (ArrayNode) existing.deepCopy() : mapper.createArrayNode();
     }
 
-    private void saveWorkspace(ArrayNode startups) {
-        AppState state = stateRepository.findById("main").orElseGet(() -> new AppState("main", "{}"));
+    private void saveWorkspace(String accountKey, ArrayNode startups) {
+        AppState state = stateRepository.findById(accountKey).orElseGet(() -> new AppState(accountKey, "{}"));
         ObjectNode payload;
         try {
             JsonNode parsed = blank(state.getPayload()) ? mapper.createObjectNode() : mapper.readTree(state.getPayload());
