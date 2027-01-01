@@ -1,36 +1,54 @@
 package in.ventureone;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Normalized CRUD API for Venture One startup and task records.
- * The legacy /api/state endpoint remains untouched during the staged migration.
+ * Startup records are stored in the legacy venture_one_state JSON document.
+ * Keep that document as the canonical store until the normalized table migration
+ * has been applied to every environment. Task CRUD remains table-backed.
  */
 @RestController
 @RequestMapping("/api")
 @CrossOrigin(origins = "*")
 public class PortfolioCrudController {
-    private final JdbcTemplate jdbc;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final AppStateRepository stateRepository;
+    private final ObjectMapper mapper;
 
-    public PortfolioCrudController(JdbcTemplate jdbc) {
+    public PortfolioCrudController(org.springframework.jdbc.core.JdbcTemplate jdbc,
+                                   AppStateRepository stateRepository,
+                                   ObjectMapper mapper) {
         this.jdbc = jdbc;
+        this.stateRepository = stateRepository;
+        this.mapper = mapper;
     }
 
     @GetMapping("/startups")
     public List<Map<String, Object>> startups() {
-        return jdbc.queryForList("""
-            SELECT id, name, legal_name AS legal, industry, stage, website,
-                   founded_on AS date, description AS description, created_at AS created,
-                   updated_at
-            FROM venture_startups ORDER BY id
-            """);
+        JsonNode payload = readWorkspace();
+        JsonNode records = payload.path("startups");
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (records.isArray()) {
+            for (JsonNode node : records) {
+                Map<String, Object> row = mapper.convertValue(node, Map.class);
+                if (!row.containsKey("description") && row.containsKey("desc")) {
+                    row.put("description", row.get("desc"));
+                }
+                result.add(row);
+            }
+        }
+        return result;
     }
 
     @PostMapping("/startups")
@@ -38,38 +56,78 @@ public class PortfolioCrudController {
         if (blank(body.get("name")) || body.get("id") == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Startup id and name are required"));
         }
-        jdbc.update("""
-            INSERT INTO venture_startups
-              (id,name,legal_name,industry,stage,website,founded_on,description,created_at,metadata,updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, '')::date, ?, NULLIF(?, '')::date, '{}'::jsonb, now())
-            ON CONFLICT (id) DO UPDATE SET
-              name=EXCLUDED.name, legal_name=EXCLUDED.legal_name, industry=EXCLUDED.industry,
-              stage=EXCLUDED.stage, website=EXCLUDED.website, founded_on=EXCLUDED.founded_on,
-              description=EXCLUDED.description, updated_at=now()
-            """,
-            number(body.get("id")), str(body.get("name")), str(body.get("legal")),
-            str(body.get("industry")), str(body.get("stage")), str(body.get("website")),
-            str(body.get("date")), str(body.get("description")), str(body.get("created")));
+        ArrayNode records = startupArray();
+        ObjectNode incoming = mapper.valueToTree(body);
+        boolean replaced = false;
+        for (int i = 0; i < records.size(); i++) {
+            if (records.get(i).path("id").asLong(Long.MIN_VALUE) == number(body.get("id"))) {
+                records.set(i, incoming);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) records.add(incoming);
+        saveWorkspace(records);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("saved", true, "id", number(body.get("id"))));
     }
 
     @PutMapping("/startups/{id}")
     public ResponseEntity<?> updateStartup(@PathVariable long id, @RequestBody Map<String, Object> body) {
-        int changed = jdbc.update("""
-            UPDATE venture_startups SET name=?, legal_name=?, industry=?, stage=?, website=?,
-              founded_on=NULLIF(?, '')::date, description=?, updated_at=now()
-            WHERE id=?
-            """,
-            str(body.get("name")), str(body.get("legal")), str(body.get("industry")),
-            str(body.get("stage")), str(body.get("website")), str(body.get("date")),
-            str(body.get("description")), id);
-        return changed == 0 ? ResponseEntity.notFound().build() : ResponseEntity.ok(Map.of("saved", true));
+        ArrayNode records = startupArray();
+        for (int i = 0; i < records.size(); i++) {
+            if (records.get(i).path("id").asLong(Long.MIN_VALUE) == id) {
+                ObjectNode updated = mapper.valueToTree(body);
+                updated.put("id", id);
+                records.set(i, updated);
+                saveWorkspace(records);
+                return ResponseEntity.ok(Map.of("saved", true));
+            }
+        }
+        return ResponseEntity.notFound().build();
     }
 
     @DeleteMapping("/startups/{id}")
     public ResponseEntity<?> deleteStartup(@PathVariable long id) {
-        int changed = jdbc.update("DELETE FROM venture_startups WHERE id=?", id);
-        return changed == 0 ? ResponseEntity.notFound().build() : ResponseEntity.ok(Map.of("deleted", true));
+        ArrayNode records = startupArray();
+        for (int i = records.size() - 1; i >= 0; i--) {
+            if (records.get(i).path("id").asLong(Long.MIN_VALUE) == id) records.remove(i);
+        }
+        saveWorkspace(records);
+        return ResponseEntity.ok(Map.of("deleted", true));
+    }
+
+    private JsonNode readWorkspace() {
+        AppState state = stateRepository.findById("main").orElse(null);
+        if (state == null || blank(state.getPayload())) return mapper.createObjectNode();
+        try {
+            JsonNode payload = mapper.readTree(state.getPayload());
+            return payload != null && payload.isObject() ? payload : mapper.createObjectNode();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Venture One workspace data is not valid JSON", exception);
+        }
+    }
+
+    private ArrayNode startupArray() {
+        JsonNode existing = readWorkspace().path("startups");
+        return existing.isArray() ? (ArrayNode) existing.deepCopy() : mapper.createArrayNode();
+    }
+
+    private void saveWorkspace(ArrayNode startups) {
+        AppState state = stateRepository.findById("main").orElseGet(() -> new AppState("main", "{}"));
+        ObjectNode payload;
+        try {
+            JsonNode parsed = blank(state.getPayload()) ? mapper.createObjectNode() : mapper.readTree(state.getPayload());
+            payload = parsed != null && parsed.isObject() ? (ObjectNode) parsed : mapper.createObjectNode();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Venture One workspace data is not valid JSON", exception);
+        }
+        payload.set("startups", startups);
+        try {
+            state.setPayload(mapper.writeValueAsString(payload));
+            stateRepository.save(state);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to save Venture One startup records", exception);
+        }
     }
 
     @GetMapping("/tasks")
@@ -122,18 +180,9 @@ public class PortfolioCrudController {
         return changed == 0 ? ResponseEntity.notFound().build() : ResponseEntity.ok(Map.of("deleted", true));
     }
 
-    private static boolean blank(Object value) {
-        return value == null || value.toString().isBlank();
-    }
-
-    private static String str(Object value) {
-        return value == null ? "" : value.toString();
-    }
-
-    private static long number(Object value) {
-        return Long.parseLong(value.toString());
-    }
-
+    private static boolean blank(Object value) { return value == null || value.toString().isBlank(); }
+    private static String str(Object value) { return value == null ? "" : value.toString(); }
+    private static long number(Object value) { return Long.parseLong(value.toString()); }
     private static boolean done(Map<String, Object> body) {
         Object value = body.get("done");
         return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(str(value));
