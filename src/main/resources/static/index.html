@@ -176,9 +176,10 @@ function save(){
  } else {toast('Saved locally; waiting for backend')}
 }
 async function loadTableData(){
+ const optionalList=path=>api(path).catch(()=>[]);
  const [startups,tasks,finance,leads,members,items,campaigns,documents,socialAccounts,portfolio,integrations]=await Promise.all([
-  api('/api/startups'),api('/api/tasks'),api('/api/finance/entries'),api('/api/leads'),
-  api('/api/members'),api('/api/items'),api('/api/campaigns'),api('/api/documents'),api('/api/social-accounts'),api('/api/portfolio'),api('/api/integrations')
+  optionalList('/api/startups'),optionalList('/api/tasks'),optionalList('/api/finance/entries'),optionalList('/api/leads'),
+  optionalList('/api/members'),optionalList('/api/items'),optionalList('/api/campaigns'),optionalList('/api/documents'),optionalList('/api/social-accounts'),optionalList('/api/portfolio'),optionalList('/api/integrations')
  ]);
  db.startups=startups.map(x=>({...x,id:Number(x.id),desc:x.description||'',created:x.created||''}));
  db.tasks=tasks.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),done:!!x.done}));
