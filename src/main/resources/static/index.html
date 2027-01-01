@@ -181,7 +181,7 @@ async function loadTableData(){
   optionalList('/api/startups'),optionalList('/api/tasks'),optionalList('/api/finance/entries'),optionalList('/api/leads'),
   optionalList('/api/members'),optionalList('/api/items'),optionalList('/api/campaigns'),optionalList('/api/documents'),optionalList('/api/social-accounts'),optionalList('/api/portfolio'),optionalList('/api/integrations')
  ]);
- if(startups)db.startups=startups.map(x=>({...x,id:Number(x.id),desc:x.description||'',created:x.created||''}));
+ if(startups&&(startups.length>0||!Array.isArray(db.startups)||db.startups.length===0))db.startups=startups.map(x=>({...x,id:Number(x.id),desc:x.description||'',created:x.created||''}));
  if(tasks)db.tasks=tasks.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),done:!!x.done}));
  if(finance)db.transactions=finance.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),type:x.type,category:x.category||'',amount:Number(x.amount||0),date:String(x.date||'').slice(0,10),ref:x.reference||''}));
  if(leads)db.leads=leads.map(x=>({...x,id:Number(x.id),startupId:x.startupId==null?null:Number(x.startupId),stage:x.status||'New',value:Number(x.value||0)}));
